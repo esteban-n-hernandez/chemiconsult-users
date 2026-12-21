@@ -1,7 +1,20 @@
 version: 2
 updates:
+  # Revisar dependencias de Maven (pom.xml)
   - package-ecosystem: "maven"
-    directory: "/chemiconsult"
+    directory: "/chemiconsult" # Ubicación de tu pom.xml (cambiá esto si está en una subcarpeta)
+    schedule:
+      interval: "weekly" # Opciones: "daily", "weekly", "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Argentina/Buenos_Aires"
+    open-pull-requests-limit: 5 # Evita que te llene el repo de PRs de golpe
+    labels:
+      - "dependencies"
+      - "security"
+
+  # Opcional: Revisar también las acciones de GitHub si usás workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
