@@ -4,6 +4,15 @@
     const API = '/api/mensajes';
     const API_GRUPO = '/api/mensajes/grupo';
     const POLL_INTERVAL = 15000;
+    const HORARIO = { inicio: 9, fin: 17 }; // lunes a viernes
+
+    function enHorarioLaboral() {
+        return false; // polling desactivado temporalmente
+        const ahora = new Date();
+        const dia = ahora.getDay(); // 0=dom, 6=sab
+        const hora = ahora.getHours();
+        return dia >= 1 && dia <= 5 && hora >= HORARIO.inicio && hora < HORARIO.fin;
+    }
     const LIMITE_MSGS = 10;
     const GRUPO_LAST_KEY = 'chatGrupoLastMsgId';
 
@@ -125,12 +134,18 @@
     }
 
     // ── Inyectar HTML ─────────────────────────────────────────────────────────
-    function inyectarWidget() {
+    function inyectarWidget(onReady) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = 'css/chat.css';
+        // Esperar a que el CSS esté aplicado antes de insertar el HTML,
+        // para evitar que el panel aparezca sin estilos durante un frame.
+        link.addEventListener('load', onReady);
+        link.addEventListener('error', onReady); // fallback si falla la carga
         document.head.appendChild(link);
+    }
 
+    function inyectarHTML() {
         document.body.insertAdjacentHTML('beforeend', `
             <button class="chat-fab" id="chatFab" title="Mensajes" aria-label="Mensajes">
                 <i class="bi bi-chat-dots-fill"></i>
@@ -530,6 +545,7 @@
     function iniciarPolling() {
         detenerPolling();
         pollTimer = setInterval(async () => {
+            if (!enHorarioLaboral()) return;
             if (vistaActual === 'conv' && (convActual || modoGrupo)) {
                 await pollMensajesNuevos();
                 await pollEstadoLeido();
@@ -548,33 +564,38 @@
     function init() {
         if (!token()) return;
 
-        inyectarWidget();
+        // El badge polling puede arrancar ya (tiene guard para el elemento ausente)
+        if (enHorarioLaboral()) actualizarBadge();
+        setInterval(() => { if (enHorarioLaboral()) actualizarBadge(); }, POLL_INTERVAL);
 
-        document.getElementById('chatFab').addEventListener('click', () => {
-            panelAbierto ? cerrarPanel() : abrirPanel();
-        });
-        document.getElementById('chatCerrarBtn').addEventListener('click', cerrarPanel);
-        document.getElementById('chatConvBack').addEventListener('click', () => {
-            convActual = null;
-            modoGrupo = false;
-            primerMsgId = null;
-            ultimoMsgId = null;
-            mostrarVista('lista');
-            cargarConversaciones();
-        });
-        document.getElementById('chatNuevaConvBtn').addEventListener('click', abrirNuevaConv);
-        document.getElementById('chatNuevaBack').addEventListener('click', () => mostrarVista('lista'));
-        document.getElementById('chatSendBtn').addEventListener('click', enviarMensaje);
-        document.getElementById('chatInput').addEventListener('keydown', e => {
-            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensaje(); }
-        });
-        document.getElementById('chatBuscar').addEventListener('input', e => {
-            const q = e.target.value.toLowerCase();
-            renderizarEmpleados(todosEmpleados.filter(u => u.username.toLowerCase().includes(q)));
-        });
+        // Inyectar HTML y bindear eventos sólo después de que el CSS esté listo,
+        // para evitar el flash del panel sin estilos durante la carga inicial.
+        inyectarWidget(function () {
+            inyectarHTML();
 
-        actualizarBadge();
-        setInterval(actualizarBadge, POLL_INTERVAL);
+            document.getElementById('chatFab').addEventListener('click', () => {
+                panelAbierto ? cerrarPanel() : abrirPanel();
+            });
+            document.getElementById('chatCerrarBtn').addEventListener('click', cerrarPanel);
+            document.getElementById('chatConvBack').addEventListener('click', () => {
+                convActual = null;
+                modoGrupo = false;
+                primerMsgId = null;
+                ultimoMsgId = null;
+                mostrarVista('lista');
+                cargarConversaciones();
+            });
+            document.getElementById('chatNuevaConvBtn').addEventListener('click', abrirNuevaConv);
+            document.getElementById('chatNuevaBack').addEventListener('click', () => mostrarVista('lista'));
+            document.getElementById('chatSendBtn').addEventListener('click', enviarMensaje);
+            document.getElementById('chatInput').addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensaje(); }
+            });
+            document.getElementById('chatBuscar').addEventListener('input', e => {
+                const q = e.target.value.toLowerCase();
+                renderizarEmpleados(todosEmpleados.filter(u => u.username.toLowerCase().includes(q)));
+            });
+        });
     }
 
     if (document.readyState === 'loading') {

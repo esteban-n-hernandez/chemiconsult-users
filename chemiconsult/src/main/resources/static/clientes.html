@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clientes - CHEMICONSULT</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="css/sidebar.css"/>
     <link rel="stylesheet" href="css/clientes/clientes.css">
     <link rel="stylesheet" href="css/modal.css">
@@ -35,10 +35,24 @@
         </div>
     </div>
     <div class="page-actions">
-        <button class="btn-nuevo-cliente" id="btnNuevoCliente">
+        <button class="btn-verde" id="btnNuevoCliente">
             <i class="bi bi-plus-lg"></i> Nuevo Cliente
         </button>
     </div>
+
+    <!-- Tabs -->
+    <div class="page-tabs">
+        <button class="tab-btn active" id="tabBtnClientes" onclick="cambiarTab('clientes')">
+            <i class="bi bi-people"></i> Clientes
+        </button>
+        <button class="tab-btn" id="tabBtnDeudores" onclick="cambiarTab('deudores')">
+            <i class="bi bi-exclamation-circle"></i> Deudores
+            <span class="tab-badge" id="tabBadgeDeudores" style="display:none;"></span>
+        </button>
+    </div>
+
+    <!-- ══ VISTA CLIENTES ══ -->
+    <div id="vistaClientes">
 
     <!-- Filtros -->
     <div class="card-filtros">
@@ -96,9 +110,64 @@
         <!-- Footer con paginación -->
         <div class="panel-footer">
             <small id="infoPaginacion">Mostrando 0 clientes</small>
-            <ul class="paginacion" id="paginacion"></ul>
+            <div id="paginacion" class="pag-controls"></div>
+            <div class="pag-page-size">
+                <label for="selectPageSize">Por página:</label>
+                <select id="selectPageSize">
+                    <option value="5" selected>5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
         </div>
     </div>
+
+    </div><!-- /vistaClientes -->
+
+    <!-- ══ VISTA DEUDORES ══ -->
+    <div id="vistaDeudores" style="display:none;">
+
+        <div class="panel">
+            <table class="tabla-clientes">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Cliente</th>
+                    <th>CUIT</th>
+                    <th>Facturas pendientes</th>
+                    <th>Total adeudado</th>
+                    <th>Acciones</th>
+                </tr>
+                </thead>
+                <tbody id="tablaDeudores"></tbody>
+            </table>
+
+            <div class="sin-resultados" id="sinDeudores" style="display:none;">
+                <i class="bi bi-check-circle" style="color:var(--verde)"></i>
+                <p>Sin deudores — todos los clientes al día</p>
+            </div>
+
+            <div class="deudores-loading" id="deudoresLoading">
+                <i class="bi bi-arrow-repeat spin"></i> Cargando...
+            </div>
+
+            <div class="panel-footer">
+                <small id="infoDeudoresPag">Mostrando 0 deudores</small>
+                <div id="paginacionDeudores" class="pag-controls"></div>
+                <div class="pag-page-size">
+                    <label for="selectDeudoresPageSize">Por página:</label>
+                    <select id="selectDeudoresPageSize">
+                        <option value="5" selected>5</option>
+                        <option value="10">10</option>
+                        <option value="15">15</option>
+                        <option value="20">20</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /vistaDeudores -->
 
 </div>
 
@@ -480,40 +549,52 @@
                 </div>
             </div>
 
-            <!-- ── Form inline: alta/edición de contacto ── -->
-            <div class="form-inline-card d-none" id="formContactoCard">
-                <p class="seccion-titulo" id="formContactoTitulo">Nuevo contacto</p>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Nombre <span class="required">*</span></label>
-                        <input type="text" class="form-control-custom" id="contactoNombre" placeholder="Ej: Micaela Gómez">
-                        <span class="field-error" id="errContactoNombre">Campo requerido</span>
-                    </div>
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" class="form-control-custom" id="contactoEmail" placeholder="mica@empresa.com">
-                    </div>
-                    <div class="form-group">
-                        <label>Teléfono</label>
-                        <input type="text" class="form-control-custom" id="contactoTelefono" placeholder="11-1234-5678">
-                    </div>
-                </div>
-                <div class="form-group" style="margin-bottom: 0.75rem;">
-                    <label>Sucursales a las que pertenece</label>
-                    <div id="contactoSucursalesCheckboxes" class="checkboxes-sucursales"></div>
-                </div>
-                <div class="form-inline-actions">
-                    <button type="button" class="btn-cancelar-sm" id="btnCancelarContacto">Cancelar</button>
-                    <button type="button" class="btn-guardar-sm" id="btnGuardarContacto">
-                        <i class="bi bi-check-lg"></i> Guardar contacto
-                    </button>
-                </div>
-            </div>
-
         </div>
 
         <div class="modal-footer">
             <button type="button" class="btn-cancelar" id="btnCerrarSucursalesModal">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     MODAL — Editar / crear contacto
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalContactoForm">
+    <div class="modal-box modal-box-sm">
+        <div class="modal-header">
+            <h5 id="formContactoTitulo">Nuevo contacto</h5>
+            <button class="modal-close" id="modalContactoFormClose">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="formContactoCard">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nombre <span class="required">*</span></label>
+                    <input type="text" class="form-control-custom" id="contactoNombre" placeholder="Ej: Micaela Gómez">
+                    <span class="field-error" id="errContactoNombre">Campo requerido</span>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" class="form-control-custom" id="contactoEmail" placeholder="mica@empresa.com">
+                </div>
+                <div class="form-group">
+                    <label>Teléfono</label>
+                    <input type="text" class="form-control-custom" id="contactoTelefono" placeholder="11-1234-5678">
+                </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+                <label>Sucursales a las que pertenece</label>
+                <div id="contactoSucursalesCheckboxes" class="checkboxes-sucursales"></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn-cancelar" id="btnCancelarContacto">Cancelar</button>
+            <button type="button" class="btn-guardar-sm" id="btnGuardarContacto">
+                <i class="bi bi-check-lg"></i> Guardar contacto
+            </button>
         </div>
     </div>
 </div>
@@ -562,6 +643,62 @@
                 </button>
             </div>
         </form>
+
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     MODAL — Detalle de deuda
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalDetalleDeuda">
+    <div class="modal-box modal-box-detalle">
+
+        <div class="modal-header">
+            <div class="mh-icon"><i class="bi bi-receipt"></i></div>
+            <div class="mh-info">
+                <div class="mh-eyebrow">Facturas pendientes</div>
+                <h5 id="detalleDeudaNombre">—</h5>
+            </div>
+            <button class="modal-close" id="modalDetalleDeudaClose">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <div class="modal-body" style="padding:0; gap:0;">
+
+            <div class="detalle-deuda-loading" id="detalleDeudaLoading">
+                <i class="bi bi-arrow-repeat spin"></i> Cargando facturas...
+            </div>
+
+            <div id="detalleDeudaContent" style="display:none;">
+                <table class="tabla-clientes tabla-detalle-deuda">
+                    <thead>
+                    <tr>
+                        <th>N° Factura</th>
+                        <th>Fecha</th>
+                        <th>Subtotal</th>
+                        <th>IVA</th>
+                        <th>Total</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody id="tablaDetalleDeuda"></tbody>
+                    <tfoot>
+                    <tr class="detalle-total-row">
+                        <td colspan="4"><strong>Total adeudado</strong></td>
+                        <td><strong id="detalleDeudaTotal">—</strong></td>
+                        <td></td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-cancelar" id="btnCerrarDetalleDeuda">Cerrar</button>
+        </div>
 
     </div>
 </div>

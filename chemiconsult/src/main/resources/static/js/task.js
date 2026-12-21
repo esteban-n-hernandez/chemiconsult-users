@@ -16,7 +16,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupForm();
     setupDropzones();
 
-    document.getElementById("archivedModal").addEventListener("show.bs.modal", loadArchivedTasks);
+    if (new URLSearchParams(location.search).get('nueva') === '1') {
+        abrirNuevaTarea();
+    }
 });
 
 // Trae la lista de usuarios para poblar los selects de asignación
@@ -78,10 +80,8 @@ function deadlineBadge(dueDate) {
 
 function formatDateShort(dateStr) {
     if (!dateStr) return '';
-    const d = new Date(dateStr + 'T00:00:00');
-    const opts = { day: '2-digit', month: 'short' };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-    return d.toLocaleDateString('es-AR', opts);
+    const [y, m, d] = dateStr.split('T')[0].split('-');
+    return `${d}/${m}/${y}`;
 }
 
 async function loadTasks() {
@@ -229,12 +229,6 @@ async function updateTaskStatus(task, newStatus) {
 
 function setupForm() {
     const form = document.getElementById("taskForm");
-    const modalEl = document.getElementById("taskModal");
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-
-    // El botón "+ Nueva tarea" del header debe limpiar el modal antes de abrirlo
-    // (si venía de editar una tarea, hay que resetear el modo)
-    document.querySelector('[data-bs-target="#taskModal"]').addEventListener("click", abrirNuevaTarea);
 
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -272,7 +266,7 @@ function setupForm() {
             }
             renderBoard();
 
-            modal.hide();
+            cerrarTaskModal();
         } catch (e) {
             console.error(e);
             mostrarToast(esEdicion ? "Error actualizando la tarea" : "Error creando tarea", 'danger');
@@ -289,6 +283,7 @@ function abrirNuevaTarea() {
     document.getElementById("taskSubmitBtn").textContent = "Guardar";
     document.getElementById("statusGroup").style.display = "block";
     if (userId) document.getElementById("asignadoUserId").value = userId;
+    abrirTaskModal();
 }
 
 // Abre el modal en modo edición, precargado con los datos de la tarea
@@ -306,8 +301,7 @@ function abrirEditar(taskId) {
     // El estado no se edita acá (se cambia arrastrando la tarjeta entre columnas)
     document.getElementById("statusGroup").style.display = "none";
 
-    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("taskModal"));
-    modal.show();
+    abrirTaskModal();
 }
 
 async function deleteTask(id) {
@@ -491,8 +485,8 @@ async function restoreTask(id) {
 function formatDate(date) {
     if (!date) return "—";
     try {
-        const d = new Date(date);
-        return d.toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" });
+        const [y, m, d] = String(date).split('T')[0].split('-');
+        return `${d}/${m}/${y}`;
     } catch {
         return String(date);
     }
@@ -537,3 +531,8 @@ function escapeHtml(str) {
         .replaceAll('"', "&quot;")
         .replaceAll("'", "&#039;");
 }
+
+function abrirTaskModal()     { document.getElementById('taskModal').classList.add('visible'); }
+function cerrarTaskModal()    { document.getElementById('taskModal').classList.remove('visible'); }
+function abrirArchivedModal() { loadArchivedTasks(); document.getElementById('archivedModal').classList.add('visible'); }
+function cerrarArchivedModal(){ document.getElementById('archivedModal').classList.remove('visible'); }

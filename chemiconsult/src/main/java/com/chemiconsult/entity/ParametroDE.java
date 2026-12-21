@@ -1,5 +1,6 @@
 package com.chemiconsult.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.time.LocalDate;
@@ -17,10 +18,19 @@ public class ParametroDE {
     private String nombre;
 
     @Column(name = "UNIDAD")
-    private String unidad; // "mg/L", "NTU", etc.
+    private String unidad;
 
     @Column(name = "ACTIVO")
     private Boolean activo = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "RESPONSABLE_ID")
+    @JsonIgnoreProperties({"password", "estudios", "modulos", "createdDate", "updateDate",
+                            "hibernateLazyInitializer", "handler"})
+    private UserDE responsable;
+
+    @Column(name = "TIPO_ANALISIS")
+    private String tipoAnalisis;
 
     @Column(name = "CREATED_DATE")
     private LocalDate createdDate;

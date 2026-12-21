@@ -1,10 +1,14 @@
 package com.chemiconsult.to;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class StockItemTO {
 
     private Long id;
@@ -13,5 +17,8 @@ public class StockItemTO {
     private String categoria;
     private String nivel;
     private String observaciones;
+    private Integer cantidadFrascos;
+    private String ubicacion;
+    private String identificacion;
 
 }

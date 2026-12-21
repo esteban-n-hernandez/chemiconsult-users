@@ -10,10 +10,10 @@ public class ParametroNormaTO {
     private String unidad;
     private MetodologiaSimpleTO metodologia;
 
-    // Límites opcionales por si querés mostrarlos en el frontend en el futuro
     private String tipoLimite;
-    private Double valorMinimo;
-    private Double valorMaximo;
+    private String valorMinimo;
+    private String valorMaximo;
     private String limiteTexto;
+    private String tipoAnalisis;
 }
 
