@@ -13,5 +13,8 @@ public class StockItemTO {
     private String categoria;
     private String nivel;
     private String observaciones;
+    private Integer cantidadFrascos;
+    private String ubicacion;
+    private String identificacion;
 
 }

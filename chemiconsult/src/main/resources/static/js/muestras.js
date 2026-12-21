@@ -1,7 +1,11 @@
-// js/muestras.js
+﻿// js/muestras.js
 "use strict";
 
 const API_URL = `${API_BASE}/api`;
+
+function esc(s) {
+    return (s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 // FIX: endpoint real ya disponible con datos cargados (matriz Líquida) — mock desactivado.
 // Volver a true solo si necesitás developear sin backend levantado.
@@ -20,6 +24,15 @@ let destinosSeleccionados = new Set();
 // Cache de parámetros por destino (para poder recalcular la lista al tildar/destildar)
 // Map<destinoId, ParametroNormaTO[]>
 let parametrosPorDestinoCache = new Map();
+
+// Cache de etiquetas de destino para mostrar en los chips de cada parámetro
+// Map<destinoId, string>
+let destinosNombresCache = new Map();
+
+// Instancias de Tom Select para autocomplete
+let tomSelectCliente     = null;
+let tomSelectMatriz      = null;
+let tomSelectTipoMuestra = null;
 
 // ============================================================
 // MOCK: árbol Matriz → Resoluciones → Destinos → Parámetros
@@ -127,7 +140,6 @@ function mockDetalleMuestra(id) {
     return {
         id: Number(id),
         nroProtocolo: "CHQ-2026-014",
-        idMuestra: "M-001",
         estado: "EN_PROCESO",
         cliente: "Industrias del Sur S.A.",
         userId: 12,
@@ -135,7 +147,6 @@ function mockDetalleMuestra(id) {
         fechaIngreso: "2026-07-10",
         fechaEntrega: "2026-07-17",
         observaciones: "Cliente solicita evaluar ambos destinos posibles hasta confirmar vuelco.",
-        archivoUrl: null,
         tipoMuestraNombre: "Efluente industrial",
         matrizNombre: "Líquida",
         resolucionesAplicadas: [
@@ -220,14 +231,90 @@ function mockDetalleMuestra(id) {
 // Estado de la tabla: filtro activo y página actual
 let estadoActivo = "todos";
 let paginaActual = 0;
-const ITEMS_POR_PAGINA = 20;
+let ITEMS_POR_PAGINA = 5;
 
 // Snapshot de todas las muestras cargadas (para filtrar/buscar en cliente)
 let todasLasMuestras = [];
 
-// ID del análisis abierto actualmente en el modal de detalle (para guardar resultados)
-let detalleAnalisisId = null;
+// Estado del ordenamiento de la tabla
+let sortCol = "nroProtocolo";
+let sortDir = "desc";
 
+// ID del análisis abierto actualmente en el modal de detalle
+let detalleAnalisisId = null;
+let _autoGuardarTimer = null;
+let _autoGuardarController = null; // AbortController para cancelar requests en vuelo
+let modoEdicionCompleto = false;
+let detalleEstadoActual = null;
+
+// ID de la muestra que se está editando (null = modo alta)
+let editandoMuestraId = null;
+
+// Paso actual del wizard (1 = Datos, 2 = Normativas, 3 = Parámetros)
+let currentStep = 1;
+
+let plantillasCache = [];
+
+
+// ============================================================
+// 1b. WIZARD — navegación entre pasos
+// ============================================================
+function renderWizardStep() {
+    [1, 2, 3].forEach(i => {
+        const panel   = document.getElementById(`wizardPanel${i}`);
+        const stepEl  = document.getElementById(`wstep-${i}`);
+        const dotEl   = document.getElementById(`wdot-${i}`);
+
+        panel.style.display = i === currentStep ? '' : 'none';
+
+        stepEl.classList.remove('active', 'done');
+        if (i === currentStep)   stepEl.classList.add('active');
+        else if (i < currentStep) stepEl.classList.add('done');
+
+        dotEl.innerHTML = i < currentStep
+            ? '<i class="bi bi-check"></i>'
+            : String(i);
+    });
+
+    const btnBack = document.getElementById('btnBack');
+    btnBack.style.display = currentStep > 1 ? '' : 'none';
+
+    const btnGuardar = document.getElementById('btnGuardar');
+    if (currentStep === 3) {
+        const esEdicion = !!editandoMuestraId;
+        btnGuardar.innerHTML = `<i class="bi bi-check-lg"></i> ${esEdicion ? 'Guardar cambios' : 'Guardar muestra'}`;
+    } else {
+        btnGuardar.innerHTML = 'Siguiente <i class="bi bi-arrow-right"></i>';
+    }
+}
+
+function wizardNext() {
+    if (currentStep === 1 && !validarFormulario()) return;
+    if (currentStep < 3) {
+        currentStep++;
+        renderWizardStep();
+        return;
+    }
+    // Paso 3 → submit
+    if (editandoMuestraId) {
+        guardarEdicionMuestra();
+    } else {
+        altaMuestra();
+    }
+}
+
+function wizardPrev() {
+    if (currentStep > 1) {
+        currentStep--;
+        renderWizardStep();
+    }
+}
+
+window.wizardGoTo = function(step) {
+    if (step >= currentStep) return; // solo se puede volver a pasos completados
+    currentStep = step;
+    renderWizardStep();
+};
 
 // ============================================================
 // 2. VINCULACIÓN DE EVENTOS (centralizada, sin inline en HTML)
@@ -257,20 +344,25 @@ function vincularEventos() {
             cerrarModal();
             cerrarModalDetalle();
             cerrarAltaInforme();
+            cerrarModalCancelar();
         }
     });
 
     // — Selectores dependientes —
-    document.getElementById("inputTipoMuestra").addEventListener("change", onCambioMatriz);
+    // onCambioMatriz se dispara desde el callback onChange de TomSelect (no desde el <select> nativo)
     document.getElementById("checkSinNormativa").addEventListener("change", onToggleSinNormativa);
 
-    // — Buscador individual de parámetros —
+    // — Parámetros: selección masiva y buscador individual —
+    document.getElementById("btnSelectAll").addEventListener("click", () => selectAllParams(true));
+    document.getElementById("btnSelectNone").addEventListener("click", () => selectAllParams(false));
     document.getElementById("btnAddParam").addEventListener("click", abrirBuscadorIndividual);
     document.getElementById("btnCerrarBuscadorIndividual").addEventListener("click", cerrarPanelBuscador);
     document.getElementById("inputBuscarParametroIndividual").addEventListener("input", onBuscarParametroIndividual);
 
-    // — Submit del formulario —
-    document.getElementById("formAltaMuestra").addEventListener("submit", onSubmitMuestra);
+    // — Navegación wizard —
+    document.getElementById("btnGuardar").addEventListener("click", wizardNext);
+    document.getElementById("btnBack").addEventListener("click", wizardPrev);
+    renderWizardStep();
 
     // — Filtros de estado (delegación desde el contenedor) —
     document.querySelector(".filtros").addEventListener("click", (e) => {
@@ -287,20 +379,177 @@ function vincularEventos() {
     document.getElementById("inputBuscarCodigo").addEventListener("input", aplicarFiltrosYBusqueda);
     document.getElementById("inputBuscarCliente").addEventListener("input", aplicarFiltrosYBusqueda);
 
-    // — Guardar resultados de parámetros —
-    document.getElementById("btnGuardarResultados").addEventListener("click", onGuardarResultados);
+    // — Selector de cantidad por página —
+    document.getElementById("selectPageSize").addEventListener("change", function () {
+        ITEMS_POR_PAGINA = Number(this.value);
+        paginaActual = 0;
+        aplicarFiltrosYBusqueda();
+    });
 
     // — Generar informe PDF —
     document.getElementById("btnGenerarInforme").addEventListener("click", onGenerarInforme);
 
-    // Live re-evaluation of cumple badges + enable/disable generar informe as user types
-    document.getElementById("detalleParametros").addEventListener("input", e => {
-        if (!e.target.classList.contains("param-resultado-input")) return;
-        e.target.closest(".param-card").querySelectorAll(".badge-cumple[data-tipo]").forEach(badge => {
-            actualizarBadge(badge, e.target.value);
+    // — Desbloquear edición de resultados cuando COMPLETO —
+    document.getElementById("btnEditarResultados").addEventListener("click", async () => {
+        modoEdicionCompleto = true;
+        document.querySelectorAll("#detalleParametros .param-resultado-input").forEach(el => {
+            el.removeAttribute("readonly");
+            el.removeAttribute("disabled");
+            el.style.opacity = "";
+            el.style.cursor = "";
         });
-        recalcularEstadoBtnGenerarInforme();
+        document.getElementById("btnEditarResultados").style.display = "none";
+        
+        // Marcar informe como desactualizado (cambia estado a COMPLETO_SIN_INFORME)
+        try {
+            const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/invalidar-informe`, {
+                method: "POST"
+            });
+            if (resp.ok) {
+                const detalle = await obtenerDetalleMuestra(detalleAnalisisId);
+                renderizarDetalleMuestra(detalle);
+                await cargarMuestrasActivas();
+            }
+        } catch (err) {
+            console.error("Error invalidando informe:", err);
+        }
     });
+
+    // Live re-evaluation de badges y auto-guardado
+    function onResultadoChange(e) {
+        if (e.target.classList.contains("param-resultado-input")) {
+            const paramCard = e.target.closest(".param-card");
+            
+            // Actualizar badges
+            paramCard.querySelectorAll(".badge-cumple[data-tipo]").forEach(badge => {
+                actualizarBadge(badge, e.target.value);
+            });
+
+            // Sincronizar botones Aus/Pres con el valor escrito
+            const v = e.target.value.toLowerCase().trim();
+            paramCard.querySelectorAll(".btn-ausente, .btn-presencia").forEach(b => {
+                const activo = b.dataset.valor && b.dataset.valor.toLowerCase() === v;
+                b.style.background = activo
+                    ? (b.classList.contains("btn-ausente") ? "#d1fae5" : "#fee2e2")
+                    : "";
+                b.style.borderColor = activo
+                    ? (b.classList.contains("btn-ausente") ? "#16a34a" : "#dc2626")
+                    : "";
+            });
+            
+            // Actualizar color del input basado en cumplimiento de límites
+            const badges = paramCard.querySelectorAll(".badge-cumple");
+            let tieneNoConforme = false;
+            let todosCumplen = false;
+            
+            // Contar badges de "No cumple" vs "Cumple"
+            const noCumplen = Array.from(badges).filter(b => b.classList.contains("badge-cumple-no")).length;
+            const cumplen = Array.from(badges).filter(b => b.classList.contains("badge-cumple-si")).length;
+            
+            if (noCumplen > 0) {
+                tieneNoConforme = true;
+            } else if (cumplen > 0) {
+                todosCumplen = true;
+            }
+            
+            // Actualizar color del input
+            const input = e.target;
+            if (tieneNoConforme) {
+                input.style.color = "#dc3545";
+                input.style.fontWeight = "600";
+            } else if (todosCumplen) {
+                input.style.color = "#2e7d32";
+                input.style.fontWeight = "600";
+            } else {
+                input.style.color = "";
+                input.style.fontWeight = "";
+            }
+            
+            // Actualizar color de la norma count
+            const normaCount = paramCard.querySelector(".param-norma-count");
+            if (normaCount) {
+                if (tieneNoConforme) {
+                    normaCount.style.color = "#dc3545";
+                    normaCount.style.fontWeight = "600";
+                } else if (todosCumplen) {
+                    normaCount.style.color = "#2e7d32";
+                    normaCount.style.fontWeight = "600";
+                } else {
+                    normaCount.style.color = "";
+                    normaCount.style.fontWeight = "";
+                }
+            }
+            
+            // Actualizar color de la metodología
+            const metodo = paramCard.querySelector(".param-card-metodo");
+            if (metodo) {
+                if (tieneNoConforme) {
+                    metodo.style.color = "#dc3545";
+                    metodo.style.fontWeight = "600";
+                } else if (todosCumplen) {
+                    metodo.style.color = "#2e7d32";
+                    metodo.style.fontWeight = "600";
+                } else {
+                    metodo.style.color = "";
+                    metodo.style.fontWeight = "";
+                }
+            }
+            
+            // Actualizar estilos de las filas de límites
+            paramCard.querySelectorAll(".param-limite-row").forEach((limitRow, idx) => {
+                const badge = badges[idx];
+                if (badge) {
+                    const esCumple = badge.classList.contains("badge-cumple-si");
+                    const esNoCumple = badge.classList.contains("badge-cumple-no");
+                    
+                    const bordeColor = esCumple    ? '#22c55e'
+                                    : esNoCumple ? '#dc3545'
+                                    :              '#d1d5db';
+                    limitRow.style.borderLeft  = `3px solid ${bordeColor}`;
+                    limitRow.style.paddingLeft = "8px";
+                }
+            });
+            
+            recalcularEstadoBtnGenerarInforme();
+        }
+        if (e.target.classList.contains("param-resultado-input") || e.target.classList.contains("param-metodologia-select")) {
+            dispararAutoGuardar();
+        }
+    }
+    const contParam = document.getElementById("detalleParametros");
+    contParam.addEventListener("input", onResultadoChange);
+    contParam.addEventListener("change", onResultadoChange);
+    contParam.addEventListener("click", e => {
+        const btnAusPres = e.target.closest(".btn-ausente, .btn-presencia");
+        if (btnAusPres) {
+            const id    = btnAusPres.dataset.parametroId;
+            const valor = btnAusPres.dataset.valor;
+            const input = contParam.querySelector(`.param-resultado-input[data-parametro-id="${id}"]`);
+            if (input) {
+                input.value = input.value.toLowerCase() === valor.toLowerCase() ? "" : valor;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            return;
+        }
+        const toggle = e.target.closest(".param-toggle");
+        if (!toggle) return;
+        const colapsable = toggle.nextElementSibling;
+        const isOpen = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", String(!isOpen));
+        colapsable.style.display = isOpen ? "none" : "block";
+        toggle.querySelector(".param-toggle-icon").style.transform = isOpen ? "" : "rotate(180deg)";
+        toggle.querySelector("span").textContent = isOpen
+            ? `Ver normativas (${toggle.dataset.count})`
+            : "Ocultar normativas";
+    });
+
+    // — Modal Cancelar Muestra —
+    document.getElementById("modalCancelarClose").addEventListener("click", cerrarModalCancelar);
+    document.getElementById("btnCancelarCancelar").addEventListener("click", cerrarModalCancelar);
+    document.getElementById("modalCancelarMuestra").addEventListener("click", (e) => {
+        if (e.target === document.getElementById("modalCancelarMuestra")) cerrarModalCancelar();
+    });
+    document.getElementById("btnConfirmarCancelar").addEventListener("click", confirmarCancelarMuestra);
 
     // — Modal Alta Informe —
     document.getElementById("altaInformeClose").addEventListener("click", cerrarAltaInforme);
@@ -312,26 +561,157 @@ function vincularEventos() {
 }
 
 
-function abrirModal() {
+async function abrirModal() {
+    currentStep = 1;
+    renderWizardStep();
     document.getElementById("modalAltaMuestra").classList.add("visible");
-    document.getElementById("inputProtocolo").focus();
     document.getElementById("inputFecha").value = new Date().toISOString().slice(0, 10);
+    document.getElementById("selectPlantilla").value = "";
+
+    // Pre-llenar el número de protocolo con el próximo sugerido (editable)
+    const inputProtocolo = document.getElementById("inputProtocolo");
+    inputProtocolo.value = "";
+    inputProtocolo.placeholder = "Cargando...";
+    try {
+        const resp = await fetchConAuth(`${API_URL}/numeradores/preview/NUMERO_PROTOCOLO`);
+        if (resp.ok) {
+            const data = await resp.json();
+            inputProtocolo.value = String(data.siguiente);
+        }
+    } catch (e) {
+        // si falla, el usuario puede ingresarlo manualmente
+    } finally {
+        inputProtocolo.placeholder = "Nº de protocolo";
+        inputProtocolo.focus();
+    }
 }
 
 function cerrarModal() {
     document.getElementById("modalAltaMuestra").classList.remove("visible");
     document.getElementById("formAltaMuestra").reset();
+    tomSelectCliente?.clear();
+    tomSelectMatriz?.clear();
+    const selSucursalReset = document.getElementById("inputSucursal");
+    selSucursalReset.innerHTML = '<option value="">— sin sucursales —</option>';
+    selSucursalReset.disabled = true;
+    if (tomSelectTipoMuestra) {
+        tomSelectTipoMuestra.destroy();
+        tomSelectTipoMuestra = null;
+    }
     document.getElementById("parametrosLista").innerHTML = "";
     document.getElementById("parametrosVacio").style.display = "flex";
     document.getElementById("normativasContainer").innerHTML =
-        '<span class="text-muted small">Seleccioná una matriz para ver las normativas aplicables...</span>';
+        '<span class="text-muted small">Seleccioná una matriz en el paso anterior para ver las normativas aplicables...</span>';
     document.getElementById("checkSinNormativa").checked = false;
     document.getElementById("normativasContainer").classList.remove("disabled-panel");
     destinosSeleccionados.clear();
     parametrosPorDestinoCache.clear();
     cerrarPanelBuscador();
     limpiarErrores();
+
+    // Restaurar modo alta
+    editandoMuestraId = null;
+    currentStep = 1;
+    document.getElementById("selectPlantilla").value = "";
+    document.getElementById("modalTitulo").textContent = "Alta de muestra";
+    document.getElementById("inputProtocolo").disabled = false;
+    tomSelectCliente?.enable();
+    document.getElementById("modalAltaLoading").classList.add("d-none");
+    renderWizardStep();
 }
+
+window.abrirEdicionMuestra = async function(id) {
+    currentStep = 1;
+    editandoMuestraId = id;
+
+    document.getElementById("modalTitulo").textContent = "Editar muestra";
+    document.getElementById("inputProtocolo").disabled = true;
+    tomSelectCliente?.disable();
+
+    renderWizardStep();
+    document.getElementById("modalAltaMuestra").classList.add("visible");
+    document.getElementById("modalAltaLoading").classList.remove("d-none");
+
+    try {
+        const detalle = await obtenerDetalleMuestra(id);
+
+        // Poblar todos los campos visibles
+        document.getElementById("inputProtocolo").value     = detalle.nroProtocolo || "";
+        document.getElementById("inputFecha").value         = detalle.fechaIngreso  || "";
+        document.getElementById("inputPuntoMuestreo").value = detalle.puntoMuestreo || "";
+        document.getElementById("inputFechaEntrega").value  = detalle.fechaEntrega  || "";
+
+        if (detalle.clienteId) {
+            tomSelectCliente?.setValue(String(detalle.clienteId));
+        }
+
+        if (detalle.matrizId) {
+            tomSelectMatriz
+                ? tomSelectMatriz.setValue(String(detalle.matrizId), true)
+                : (document.getElementById("inputTipoMuestra").value = detalle.matrizId);
+            // onCambioMatriz carga el árbol de normativas y resetea destinosSeleccionados
+            await onCambioMatriz({ target: { value: String(detalle.matrizId) } });
+            if (detalle.tipoMuestraId) {
+                if (tomSelectTipoMuestra) {
+                    tomSelectTipoMuestra.setValue(String(detalle.tipoMuestraId), true);
+                } else {
+                    document.getElementById("inputTipoMuestraEspecifica").value = detalle.tipoMuestraId;
+                }
+            }
+        }
+
+        // Pre-seleccionar los destinos que ya tenía la muestra
+        const resolucionDestinoIds = detalle.resolucionDestinoIds || [];
+        resolucionDestinoIds.forEach(destinoId => {
+            const checkbox = document.getElementById(`check-destino-${destinoId}`);
+            if (checkbox) {
+                checkbox.checked = true;
+                destinosSeleccionados.add(destinoId);
+            }
+        });
+
+        // Recalcular la lista de parámetros derivados de los destinos pre-seleccionados
+        recalcularParametrosSeleccionados();
+
+        // IDs de parámetros actualmente en la muestra
+        const paramIdsEnMuestra = new Set((detalle.parametros || []).map(p => p.id));
+
+        // Desmarcar los que vinieron de destinos pero no estaban en la muestra
+        document.querySelectorAll(".check-parametro").forEach(cb => {
+            if (!paramIdsEnMuestra.has(parseInt(cb.value))) {
+                cb.checked = false;
+                cb.closest(".param-select-card")?.classList.remove("selected");
+            }
+        });
+
+        // Agregar manualmente los parámetros que no vinieron de ningún destino
+        const idsYaEnLista = new Set(
+            Array.from(document.querySelectorAll(".param-select-card"))
+                .map(el => parseInt(el.dataset.parametroId))
+        );
+        for (const p of (detalle.parametros || [])) {
+            if (!idsYaEnLista.has(p.id)) {
+                agregarParametroALaLista(
+                    { id: p.id, nombre: p.nombre, unidad: p.unidad,
+                      metodologia: { nombre: p.metodologiaNombre } },
+                    "manual"
+                );
+            }
+        }
+
+        if (document.querySelectorAll(".param-select-card").length > 0) {
+            document.getElementById("parametrosVacio").style.display = "none";
+        }
+
+    } catch (err) {
+        console.error("Error cargando muestra para editar:", err);
+        mostrarToast("No se pudo cargar la muestra.", true);
+        cerrarModal();
+        return;
+    } finally {
+        document.getElementById("modalAltaLoading").classList.add("d-none");
+    }
+};
 
 
 // ============================================================
@@ -358,9 +738,39 @@ async function cargarClientes() {
         });
     } catch (error) {
         console.warn("No se pudieron cargar clientes:", error);
-        // No rompe — el select queda funcional aunque vacío
         select.innerHTML = '<option value="">Sin clientes disponibles</option>';
     }
+
+    if (tomSelectCliente) {
+        tomSelectCliente.destroy();
+    }
+    tomSelectCliente = new TomSelect('#inputCliente', {
+        placeholder: 'Buscar cliente...',
+        allowEmptyOption: false,
+        maxOptions: null,
+        sortField: { field: 'text', direction: 'asc' },
+        dropdownParent: 'body',
+        onChange: async function(clienteId) {
+            const selSucursal = document.getElementById("inputSucursal");
+            selSucursal.innerHTML = '<option value="">— sin sucursales —</option>';
+            selSucursal.disabled = true;
+            if (!clienteId) return;
+            try {
+                const r = await fetchConAuth(`${API_URL}/clientes/${clienteId}/sucursales`);
+                if (!r.ok) return;
+                const sucursales = await r.json();
+                if (sucursales.length === 0) return;
+                selSucursal.innerHTML = '';
+                sucursales.forEach(s => {
+                    const opt = document.createElement("option");
+                    opt.value = s.id;
+                    opt.textContent = s.nombre + (s.localidad ? ` — ${s.localidad}` : "");
+                    selSucursal.appendChild(opt);
+                });
+                selSucursal.disabled = false;
+            } catch { /* sin sucursales */ }
+        }
+    });
 }
 
 async function cargarMatrices() {
@@ -381,6 +791,16 @@ async function cargarMatrices() {
     } catch (error) {
         console.error("Error al cargar matrices:", error);
     }
+
+    if (tomSelectMatriz) tomSelectMatriz.destroy();
+    tomSelectMatriz = new TomSelect('#inputTipoMuestra', {
+        placeholder: 'Buscar matriz...',
+        allowEmptyOption: false,
+        maxOptions: null,
+        sortField: { field: 'text', direction: 'asc' },
+        dropdownParent: 'body',
+        onChange: (value) => onCambioMatriz({ target: { value: String(value) } })
+    });
 }
 
 async function cargarMuestrasActivas() {
@@ -417,6 +837,56 @@ async function obtenerArbolPorMatriz(matrizId) {
     return await response.json();
 }
 
+async function cargarTiposMuestra(matrizId) {
+    const select = document.getElementById("inputTipoMuestraEspecifica");
+
+    if (tomSelectTipoMuestra) {
+        tomSelectTipoMuestra.destroy();
+        tomSelectTipoMuestra = null;
+    }
+
+    select.innerHTML = '<option value="">— sin especificar —</option>';
+
+    if (matrizId) {
+        try {
+            const res = await fetchConAuth(`${API_URL}/tipos-muestra?matrizId=${matrizId}`);
+            if (res.ok) {
+                const tipos = await res.json();
+                tipos.forEach(t => {
+                    const opt = document.createElement("option");
+                    opt.value = t.id;
+                    opt.textContent = t.nombre;
+                    select.appendChild(opt);
+                });
+            }
+        } catch (err) {
+            console.error("Error cargando tipos de muestra:", err);
+        }
+    }
+
+    tomSelectTipoMuestra = new TomSelect('#inputTipoMuestraEspecifica', {
+        placeholder: 'Buscar o crear tipo de muestra...',
+        allowEmptyOption: false,
+        maxOptions: null,
+        sortField: { field: 'text', direction: 'asc' },
+        dropdownParent: 'body',
+        create: function(input, callback) {
+            const currentMatrizId = tomSelectMatriz?.getValue()
+                ? parseInt(tomSelectMatriz.getValue()) : null;
+            fetchConAuth(`${API_URL}/tipos-muestra`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nombre: input, matrizId: currentMatrizId })
+            }).then(res => {
+                if (!res.ok) throw new Error();
+                return res.json();
+            }).then(nuevo => {
+                callback({ value: String(nuevo.id), text: nuevo.nombre });
+            }).catch(() => callback());
+        }
+    });
+}
+
 async function onCambioMatriz(e) {
     const matrizId = e.target.value;
     const contenedor = document.getElementById("normativasContainer");
@@ -424,8 +894,10 @@ async function onCambioMatriz(e) {
     // Reset total: cambiar de matriz invalida las normativas y parámetros elegidos
     destinosSeleccionados.clear();
     parametrosPorDestinoCache.clear();
+    destinosNombresCache.clear();
     contenedor.innerHTML = "";
     recalcularParametrosSeleccionados();
+    await cargarTiposMuestra(matrizId);
 
     // Si tildaron "sin normativa", no tiene sentido ir a buscar el árbol
     if (document.getElementById("checkSinNormativa").checked) {
@@ -497,8 +969,11 @@ function renderizarNormativas(resoluciones) {
         destinosWrap.className = "d-flex flex-wrap gap-3";
 
         (res.destinos || []).forEach(destino => {
-            // Guardamos los parámetros de este destino para poder recalcular al tildar/destildar
             parametrosPorDestinoCache.set(destino.id, destino.parametros || []);
+            // Etiqueta corta: si la resolución no tiene destino real ("Único"), solo mostrar el nombre de la resolución
+            destinosNombresCache.set(destino.id, res.tieneDestino
+                ? `${res.nombre} — ${destino.nombre}`
+                : res.nombre);
 
             const wrapper = document.createElement("div");
             wrapper.className = "form-check";
@@ -536,17 +1011,26 @@ function recalcularParametrosSeleccionados() {
     const panelVacio = document.getElementById("parametrosVacio");
 
     // Conservamos los parámetros agregados a mano (buscador individual) que no vinieron de un destino
-    const idsManuales = Array.from(contenedorLista.querySelectorAll(".parametro-item-row"))
+    const idsManuales = Array.from(contenedorLista.querySelectorAll(".param-select-card"))
         .filter(fila => fila.dataset.origen === "manual")
         .map(fila => fila.dataset.parametroId);
 
     contenedorLista.innerHTML = "";
 
-    const parametrosUnicos = new Map(); // id -> parametro
+    const parametrosUnicos   = new Map(); // id -> parametro
+    const paramDestinoIds    = new Map(); // id -> Set<destinoId>
+    const paramDestinoLabels = new Map(); // id -> string[]
 
     destinosSeleccionados.forEach(destinoId => {
         const parametros = parametrosPorDestinoCache.get(destinoId) || [];
-        parametros.forEach(p => parametrosUnicos.set(p.id, p));
+        const label      = destinosNombresCache.get(destinoId) || String(destinoId);
+        parametros.forEach(p => {
+            parametrosUnicos.set(p.id, p);
+            if (!paramDestinoIds.has(p.id))    paramDestinoIds.set(p.id, new Set());
+            if (!paramDestinoLabels.has(p.id)) paramDestinoLabels.set(p.id, []);
+            paramDestinoIds.get(p.id).add(destinoId);
+            paramDestinoLabels.get(p.id).push(label);
+        });
     });
 
     if (parametrosUnicos.size === 0 && idsManuales.length === 0) {
@@ -559,7 +1043,36 @@ function recalcularParametrosSeleccionados() {
     }
 
     panelVacio.style.display = "none";
-    parametrosUnicos.forEach(p => agregarParametroALaLista(p, "norma"));
+
+    const usarSecciones = destinosSeleccionados.size >= 2;
+
+    if (!usarSecciones) {
+        [...parametrosUnicos.values()]
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+            .forEach(p => agregarParametroALaLista(p, "norma", paramDestinoLabels.get(p.id) || []));
+    } else {
+        const sortNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+
+        const compartidos = [...parametrosUnicos.values()]
+            .filter(p => paramDestinoIds.get(p.id).size >= 2)
+            .sort(sortNombre);
+
+        if (compartidos.length > 0) {
+            const bodyComun = appendParamSectionHeader(contenedorLista, "En común", "bi-layers-fill");
+            compartidos.forEach(p => agregarParametroALaLista(p, "norma", paramDestinoLabels.get(p.id) || [], bodyComun));
+        }
+
+        destinosSeleccionados.forEach(destinoId => {
+            const label      = destinosNombresCache.get(destinoId) || String(destinoId);
+            const exclusivos = (parametrosPorDestinoCache.get(destinoId) || [])
+                .filter(p => paramDestinoIds.get(p.id).size === 1)
+                .sort(sortNombre);
+            if (exclusivos.length > 0) {
+                const bodyEx = appendParamSectionHeader(contenedorLista, label, "bi-file-earmark-text");
+                exclusivos.forEach(p => agregarParametroALaLista(p, "norma", [label], bodyEx));
+            }
+        });
+    }
 
     // Reponer los agregados manualmente (si el usuario ya había buscado alguno antes)
     idsManuales.forEach(id => {
@@ -568,6 +1081,36 @@ function recalcularParametrosSeleccionados() {
             agregarParametroALaLista(param, "manual");
         }
     });
+}
+
+function appendParamSectionHeader(container, label, iconClass) {
+    const section = document.createElement("div");
+    section.className = "param-section";
+
+    const header = document.createElement("div");
+    header.className = "param-section-divider";
+    header.innerHTML = `<i class="bi ${iconClass}"></i>`;
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = label;
+    header.appendChild(labelSpan);
+    const chevron = document.createElement("i");
+    chevron.className = "bi bi-chevron-up param-section-chevron";
+    header.appendChild(chevron);
+
+    const body = document.createElement("div");
+    body.className = "param-section-body";
+
+    header.addEventListener("click", () => {
+        const open = body.style.display !== "none";
+        body.style.display = open ? "none" : "";
+        chevron.classList.toggle("bi-chevron-up",   !open);
+        chevron.classList.toggle("bi-chevron-down",  open);
+    });
+
+    section.appendChild(header);
+    section.appendChild(body);
+    container.appendChild(section);
+    return body;
 }
 
 
@@ -637,81 +1180,135 @@ function cerrarPanelBuscador() {
 // ============================================================
 // 7. AGREGAR PARÁMETRO A LA LISTA VISUAL
 // ============================================================
-function agregarParametroALaLista(parametro, origen = "manual") {
-    const contenedorLista = document.getElementById("parametrosLista");
+function agregarParametroALaLista(parametro, origen = "manual", destinoLabels = [], targetContainer = null) {
+    const contenedorLista = targetContainer || document.getElementById("parametrosLista");
     document.getElementById("parametrosVacio").style.display = "none";
 
-    // Evita duplicar si el parámetro ya está en la lista (puede venir de dos destinos distintos)
-    if (contenedorLista.querySelector(`[data-parametro-id="${parametro.id}"]`)) {
+    if (document.getElementById("parametrosLista").querySelector(`[data-parametro-id="${parametro.id}"]`)) {
         return;
     }
 
     const fila = document.createElement("div");
-    fila.className = "parametro-item-row d-flex align-items-center justify-content-between p-2 mb-2 border rounded bg-light";
+    fila.className = "param-select-card selected";
     fila.dataset.parametroId = parametro.id;
     fila.dataset.origen = origen;
 
-    const metodo = parametro.metodologia?.nombre || "Sin metodología";
-    const descripcion = parametro.metodologia?.descripcion || "";
+    const metodo = parametro.metodologia?.nombre || "";
+    const normaChips = destinoLabels.map(l => `<span class="param-destino-chip">${l}</span>`).join("");
 
     fila.innerHTML = `
-        <div class="d-flex align-items-center" style="gap: 12px;">
-            <input
-                type="checkbox"
-                class="form-check-input check-parametro"
-                value="${parametro.id}"
-                id="check-param-${parametro.id}"
-                checked
-            />
-            <label for="check-param-${parametro.id}" class="mb-0 fw-semibold" style="cursor:pointer;">
-                ${parametro.nombre}
-                <span class="text-muted small">(${parametro.unidad || '-'})</span>
-            </label>
-        </div>
-        <div class="text-end">
-            <span class="badge bg-secondary text-wrap"
-                  style="max-width:200px; font-size:0.8rem;"
-                  title="${descripcion}">
-                <i class="bi bi-gear me-1"></i> ${metodo}
-            </span>
-        </div>
+        <label class="param-select-label" for="check-param-${parametro.id}">
+            <input type="checkbox" class="param-select-checkbox check-parametro"
+                   value="${parametro.id}" id="check-param-${parametro.id}" checked>
+            <span class="param-select-check-icon"><i class="bi bi-check-lg"></i></span>
+            <div class="param-select-body">
+                <div class="param-select-top">
+                    <span class="param-select-nombre">${parametro.nombre}</span>
+                    ${parametro.unidad ? `<span class="param-select-unidad">${parametro.unidad}</span>` : ""}
+                </div>
+                <div class="param-select-footer">
+                    ${metodo ? `<span class="param-select-metodo">${metodo}</span>` : ""}
+                    ${normaChips}
+                </div>
+            </div>
+        </label>
     `;
+
+    fila.querySelector(".param-select-checkbox").addEventListener("change", function () {
+        fila.classList.toggle("selected", this.checked);
+        actualizarContadorParams();
+    });
+
     contenedorLista.appendChild(fila);
+    actualizarContadorParams();
+}
+
+function actualizarContadorParams() {
+    const total = document.querySelectorAll(".check-parametro").length;
+    const sel   = document.querySelectorAll(".check-parametro:checked").length;
+    const el    = document.getElementById("paramContador");
+    if (el) el.textContent = total > 0 ? `${sel} de ${total} seleccionados` : "";
+}
+
+function selectAllParams(checked) {
+    document.querySelectorAll(".check-parametro").forEach(cb => {
+        cb.checked = checked;
+        cb.closest(".param-select-card").classList.toggle("selected", checked);
+    });
+    actualizarContadorParams();
 }
 
 
 // ============================================================
 // 8. SUBMIT DEL FORMULARIO
 // ============================================================
-async function onSubmitMuestra(e) {
-    e.preventDefault();
+async function guardarEdicionMuestra() {
+    const parametrosIds = Array.from(document.querySelectorAll(".check-parametro:checked"))
+        .map(cb => parseInt(cb.value));
 
-    if (!validarFormulario()) return;
+    if (parametrosIds.length === 0) {
+        mostrarToast("Seleccioná al menos un parámetro.", true);
+        return;
+    }
 
-    // FIX: userId (número) en vez de clienteNombre (texto)
-    // FIX: idMuestra incluido (faltaba antes)
-    // NUEVO: puntoMuestreo incluido
-    // NUEVO: resolucionDestinoIds como array (una muestra puede evaluarse contra varias resoluciones a la vez)
     const payload = {
-        nroProtocolo:       document.getElementById("inputProtocolo").value.trim(),
-        fechaIngreso:       document.getElementById("inputFecha").value,
-        fechaEntrega:       document.getElementById("inputFechaEntrega").value || null,
-        clienteId:          parseInt(document.getElementById("inputCliente").value),
-        idMuestra:          document.getElementById("inputIdMuestra").value.trim(),
-        puntoMuestreo:      document.getElementById("inputPuntoMuestreo").value.trim() || null,
-        // NUEVO: matrizId en vez de tipoMuestraId (el select ahora lista MATRIZ directo)
-        matrizId:           parseInt(document.getElementById("inputTipoMuestra").value),
+        matrizId:             document.getElementById("inputTipoMuestra").value
+                                  ? parseInt(document.getElementById("inputTipoMuestra").value) : null,
+        tipoMuestraId:        document.getElementById("inputTipoMuestraEspecifica").value
+                                  ? parseInt(document.getElementById("inputTipoMuestraEspecifica").value) : null,
+        puntoMuestreo:        document.getElementById("inputPuntoMuestreo").value.trim() || null,
+        fechaIngreso:         document.getElementById("inputFecha").value || null,
+        fechaEntrega:         document.getElementById("inputFechaEntrega").value || null,
         resolucionDestinoIds: Array.from(destinosSeleccionados),
-        observaciones:      document.getElementById("inputObservaciones").value.trim() || null,
-        // Solo los parámetros que quedaron con el checkbox tildado
-        parametrosIds:      Array.from(document.querySelectorAll(".check-parametro:checked"))
-            .map(cb => parseInt(cb.value))
+        parametrosIds,
     };
 
-    if (payload.parametrosIds.length === 0) {
+    const btn = document.getElementById("btnGuardar");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${editandoMuestraId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        mostrarToast("Muestra actualizada correctamente.");
+        cerrarModal();
+        await cargarMuestrasActivas();
+    } catch (err) {
+        console.error("Error actualizando muestra:", err);
+        mostrarToast("No se pudo actualizar la muestra.", true);
+    } finally {
+        btn.disabled = false;
+        renderWizardStep();
+    }
+}
+
+async function altaMuestra() {
+    const parametrosIds = Array.from(document.querySelectorAll(".check-parametro:checked"))
+        .map(cb => parseInt(cb.value));
+
+    if (parametrosIds.length === 0) {
         mostrarToast("Seleccioná al menos un parámetro para analizar.", true);
         return;
     }
+
+    const payload = {
+        nroProtocolo:         document.getElementById("inputProtocolo").value.trim(),
+        fechaIngreso:         document.getElementById("inputFecha").value,
+        fechaEntrega:         document.getElementById("inputFechaEntrega").value || null,
+        clienteId:            parseInt(document.getElementById("inputCliente").value),
+        sucursalId:           document.getElementById("inputSucursal").value ? parseInt(document.getElementById("inputSucursal").value) : null,
+        puntoMuestreo:        document.getElementById("inputPuntoMuestreo").value.trim() || null,
+        tipoMuestraId:        document.getElementById("inputTipoMuestraEspecifica").value
+                                  ? parseInt(document.getElementById("inputTipoMuestraEspecifica").value) : null,
+        matrizId:             parseInt(document.getElementById("inputTipoMuestra").value),
+        resolucionDestinoIds: Array.from(destinosSeleccionados),
+        observaciones:        document.getElementById("inputObservaciones").value.trim() || null,
+        parametrosIds,
+    };
 
     const btnGuardar = document.getElementById("btnGuardar");
     btnGuardar.disabled = true;
@@ -738,7 +1335,7 @@ async function onSubmitMuestra(e) {
         mostrarToast(`No se pudo guardar la muestra: ${error.message}`, true);
     } finally {
         btnGuardar.disabled = false;
-        btnGuardar.innerHTML = `<i class="bi bi-check-lg"></i> Guardar muestra`;
+        renderWizardStep();
     }
 }
 
@@ -751,9 +1348,7 @@ function validarFormulario() {
     limpiarErrores();
 
     const campos = [
-        { id: "inputProtocolo", errId: "errProtocolo" },
-        { id: "inputFecha",     errId: "errFecha" },
-        { id: "inputIdMuestra", errId: "errIdMuestra" },
+        { id: "inputFecha",       errId: "errFecha" },
         { id: "inputTipoMuestra", errId: "errTipoMuestra" },
     ];
 
@@ -783,6 +1378,34 @@ function limpiarErrores() {
 // ============================================================
 // 10. FILTROS Y BÚSQUEDA EN LA TABLA
 // ============================================================
+function ordenarPor(col) {
+    sortDir = sortCol === col && sortDir === "asc" ? "desc" : "asc";
+    sortCol = col;
+    aplicarFiltrosYBusqueda();
+}
+
+function ordenar(lista) {
+    if (!sortCol) return lista;
+    return [...lista].sort((a, b) => {
+        const va = (a[sortCol] || "").toString();
+        const vb = (b[sortCol] || "").toString();
+        const cmp = va.localeCompare(vb, "es", { numeric: true });
+        return sortDir === "asc" ? cmp : -cmp;
+    });
+}
+
+function actualizarIconosOrden() {
+    document.querySelectorAll(".th-sortable").forEach(th => {
+        const icon = th.querySelector(".sort-icon");
+        if (!icon) return;
+        if (th.dataset.sort === sortCol) {
+            icon.className = `sort-icon bi bi-chevron-${sortDir === "asc" ? "up" : "down"} sort-activo`;
+        } else {
+            icon.className = "sort-icon bi bi-chevron-expand";
+        }
+    });
+}
+
 function aplicarFiltrosYBusqueda() {
     const textoCodigo  = document.getElementById("inputBuscarCodigo").value.toLowerCase().trim();
     const textoCliente = document.getElementById("inputBuscarCliente").value.toLowerCase().trim();
@@ -797,7 +1420,7 @@ function aplicarFiltrosYBusqueda() {
     // Filtro por código
     if (textoCodigo) {
         filtradas = filtradas.filter(m =>
-            (m.nroProtocolo || m.idMuestra || String(m.id) || "")
+            (m.nroProtocolo || String(m.id) || "")
                 .toLowerCase().includes(textoCodigo)
         );
     }
@@ -809,13 +1432,92 @@ function aplicarFiltrosYBusqueda() {
         );
     }
 
-    renderizarTablaMuestras(filtradas);
+    renderizarTablaMuestras(ordenar(filtradas));
+    actualizarIconosOrden();
 }
 
 
 // ============================================================
 // 11. RENDER DE LA TABLA CON PAGINACIÓN
 // ============================================================
+
+const AVANZAR_ESTADO_MAP = {
+    PENDIENTE: { label: "Iniciar análisis", icono: "bi-play-circle" },
+};
+
+function buildAccionesHTML(m) {
+    const codigo      = m.nroProtocolo || m.id || "S/N";
+    const protocolo   = (m.nroProtocolo || m.id || "").toString().replace(/'/g, "");
+    const esCancelado = m.estado === "CANCELADO";
+    const puedeAdjuntar = m.estado === "COMPLETO" || m.estado === "COMPLETO_SIN_INFORME" || m.estado === "INFORME_PENDIENTE_REVISION";
+    const avanzar     = AVANZAR_ESTADO_MAP[m.estado];
+
+    const btnVerDetalle = `
+        <button class="btn-accion" title="Ver detalle"
+                onclick="verDetalleMuestra(${m.id})">
+            <i class="bi bi-eye"></i>
+        </button>`;
+
+    const btnAvanzar = avanzar ? `
+        <button class="btn-accion" title="${avanzar.label}"
+                onclick="avanzarEstadoMuestra(${m.id}, '${m.estado}', this)">
+            <i class="bi ${avanzar.icono}"></i>
+        </button>` : '';
+
+    const btnVerInforme = m.estado === "INFORME_PENDIENTE_REVISION" ? `
+        <button class="btn-accion btn-accion-verde" title="Ver / aprobar informe"
+                onclick="verInformeEnRevision(${m.id})">
+            <i class="bi bi-file-earmark-check"></i>
+        </button>` : '';
+
+    const btnEditar = !esCancelado ? `
+        <button class="btn-accion" title="Editar datos"
+                onclick="abrirEdicionMuestra(${m.id})">
+            <i class="bi bi-pencil"></i>
+        </button>` : '';
+
+    const btnArchivos = puedeAdjuntar ? `
+        <button class="btn-accion btn-accion-gris" title="Ver / subir archivos"
+                onclick="abrirAltaInforme(${m.id}, '${protocolo}')">
+            <i class="bi bi-paperclip"></i>
+        </button>` : '';
+
+    const btnCancelar = !esCancelado ? `
+        <button class="btn-accion btn-accion-rojo" title="Cancelar muestra"
+                onclick="abrirModalCancelar(${m.id}, '${codigo}')">
+            <i class="bi bi-x-circle"></i>
+        </button>` : '';
+
+    const tieneInforme   = m.estado === "COMPLETO";
+    const puedeExportar  = m.estado === "COMPLETO" || m.estado === "COMPLETO_SIN_INFORME";
+    const btnDescargar   = puedeExportar ? `
+        <div class="informe-dropdown">
+            <button class="btn-accion" title="Descargar informe"
+                    onclick="toggleInformeDropdown(${m.id}, event)">
+                <i class="bi bi-download"></i>
+            </button>
+            <div class="informe-dropdown-panel" id="inf-panel-${m.id}">
+                ${tieneInforme ? `
+                <button class="informe-dropdown-item"
+                        onclick="descargarPdf(${m.id}, '${protocolo}'); cerrarInformeDropdowns();">
+                    <i class="bi bi-file-earmark-pdf" style="color:#ef4444;"></i>
+                    Informe PDF
+                    <small style="color:#ef4444;">PDF</small>
+                </button>` : ''}
+                <button class="informe-dropdown-item"
+                        onclick="descargarWord(${m.id}, '${protocolo}'); cerrarInformeDropdowns();">
+                    <i class="bi bi-file-earmark-word" style="color:#2b579a;"></i>
+                    Exportar Word
+                    <small style="color:#2b579a;">DOCX</small>
+                </button>
+            </div>
+        </div>` : '';
+
+    return `<td class="acciones-celda">
+        ${btnVerDetalle}${btnAvanzar}${btnVerInforme}${btnEditar}${btnArchivos}${btnDescargar}${btnCancelar}
+    </td>`;
+}
+
 function renderizarTablaMuestras(lista) {
     const tbody = document.getElementById("tablaMuestrasBody");
     tbody.innerHTML = "";
@@ -838,39 +1540,53 @@ function renderizarTablaMuestras(lista) {
 
     pagina.forEach(m => {
         const fila = document.createElement("tr");
-        const codigo = m.nroProtocolo || m.idMuestra || m.id || "S/N";
-        const puedeGenerar = m.estado === "COMPLETO_SIN_INFORME";
-        const yaCompleto   = m.estado === "COMPLETO";
-        const protocolo    = (m.nroProtocolo || m.idMuestra || m.id || "").toString().replace(/'/g, "");
+        if (m.estado === "DEMORADA") fila.classList.add("fila-demorada");
+        const codigo = m.nroProtocolo || m.id || "S/N";
         fila.innerHTML = `
             <td><strong>${codigo}</strong></td>
             <td>${m.cliente || '—'}</td>
-            <td>${m.matrizNombre || m.tipoAnalisis || '—'}</td>
-            <td><span class="badge-estado ${(m.estado || '').toLowerCase()}">${m.estado || '—'}</span></td>
+            <td>${m.tipoMuestraNombre || m.matrizNombre || '—'}</td>
+            <td>${badgeHTML(m.estado)}</td>
             <td>${formatearFecha(m.fechaIngreso)}</td>
             <td>${formatearFecha(m.fechaEntrega)}</td>
-            <td class="acciones-celda">
-                <button class="btn-accion" title="Ver detalle"
-                        onclick="verDetalleMuestra(${m.id})">
-                    <i class="bi bi-eye"></i>
-                </button>
-                ${puedeGenerar ? `
-                <button class="btn-accion btn-accion-verde" title="Generar informe PDF"
-                        onclick="onGenerarInformeDesdeTabla(${m.id})">
-                    <i class="bi bi-file-earmark-pdf-fill"></i>
-                </button>` : ''}
-                ${!yaCompleto ? `
-                <button class="btn-accion btn-accion-gris" title="Subir informe desde PC"
-                        onclick="abrirAltaInforme(${m.id}, '${protocolo}')">
-                    <i class="bi bi-upload"></i>
-                </button>` : ''}
-            </td>
+            ${buildAccionesHTML(m)}
         `;
         tbody.appendChild(fila);
     });
 
     actualizarPaginacion(lista.length, fin);
 }
+
+window.avanzarEstadoMuestra = async function(id, estadoActual, btn) {
+    const mapa = {
+        PENDIENTE:                  "EN_PROCESO",
+        EN_PROCESO:                 "COMPLETO_SIN_INFORME",
+        INFORME_PENDIENTE_REVISION: "COMPLETO",
+    };
+    const siguiente = mapa[estadoActual];
+    if (!siguiente) return;
+    const htmlOrig = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = `<i class="bi bi-hourglass-split"></i>`; }
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ estado: siguiente }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const labels = {
+            EN_PROCESO:                 "En proceso",
+            COMPLETO_SIN_INFORME:       "Completo sin informe",
+            COMPLETO:                   "Completo",
+        };
+        mostrarToast(`Estado actualizado: ${labels[siguiente] || siguiente}`);
+        await cargarMuestrasActivas();
+    } catch (err) {
+        console.error("Error avanzando estado:", err);
+        mostrarToast("Error al actualizar el estado.", true);
+        if (btn) { btn.disabled = false; btn.innerHTML = htmlOrig; }
+    }
+};
 
 function actualizarPaginacion(total, fin) {
     const inicio = paginaActual * ITEMS_POR_PAGINA;
@@ -882,27 +1598,34 @@ function actualizarPaginacion(total, fin) {
     const totalPaginas = Math.ceil(total / ITEMS_POR_PAGINA);
     if (totalPaginas <= 1) return;
 
-    if (paginaActual > 0) {
-        const btnAnterior = document.createElement("button");
-        btnAnterior.className = "btn btn-sm btn-outline-secondary me-1";
-        btnAnterior.textContent = "← Anterior";
-        btnAnterior.addEventListener("click", () => {
-            paginaActual--;
-            aplicarFiltrosYBusqueda();
-        });
-        controles.appendChild(btnAnterior);
+    const mkBtn = (label, onClick, disabled) => {
+        const b = document.createElement("button");
+        b.className = "pag-btn" + (disabled ? " pag-btn-disabled" : "");
+        b.innerHTML = label;
+        b.disabled = disabled;
+        if (!disabled) b.addEventListener("click", onClick);
+        return b;
+    };
+
+    controles.appendChild(mkBtn(
+        '<i class="bi bi-chevron-left"></i>',
+        () => { paginaActual--; aplicarFiltrosYBusqueda(); },
+        paginaActual === 0
+    ));
+
+    for (let i = 0; i < totalPaginas; i++) {
+        const b = document.createElement("button");
+        b.className = "pag-btn" + (i === paginaActual ? " pag-btn-active" : "");
+        b.textContent = i + 1;
+        if (i !== paginaActual) b.addEventListener("click", () => { paginaActual = i; aplicarFiltrosYBusqueda(); });
+        controles.appendChild(b);
     }
 
-    if (paginaActual < totalPaginas - 1) {
-        const btnSiguiente = document.createElement("button");
-        btnSiguiente.className = "btn btn-sm btn-outline-secondary";
-        btnSiguiente.textContent = "Siguiente →";
-        btnSiguiente.addEventListener("click", () => {
-            paginaActual++;
-            aplicarFiltrosYBusqueda();
-        });
-        controles.appendChild(btnSiguiente);
-    }
+    controles.appendChild(mkBtn(
+        '<i class="bi bi-chevron-right"></i>',
+        () => { paginaActual++; aplicarFiltrosYBusqueda(); },
+        paginaActual === totalPaginas - 1
+    ));
 }
 
 
@@ -928,7 +1651,7 @@ async function fetchConAuth(url, opciones = {}) {
 function establecerFechaHoy() {
     const el = document.getElementById("fecha-hoy");
     if (el) {
-        el.textContent = new Date().toLocaleDateString("es-ES", {
+        el.textContent = new Date().toLocaleDateString("es-AR", {
             weekday: "long", year: "numeric", month: "long", day: "numeric"
         });
     }
@@ -937,7 +1660,8 @@ function establecerFechaHoy() {
 function formatearFecha(fecha) {
     if (!fecha) return "—";
     try {
-        return new Date(fecha).toLocaleDateString("es-AR");
+        const [y, m, d] = fecha.split("T")[0].split("-");
+        return `${d}/${m}/${y}`;
     } catch {
         return fecha;
     }
@@ -956,6 +1680,26 @@ function mostrarToast(mensaje, esError = false) {
     }, 3500);
 }
 
+let _toastCargandoEl = null;
+function mostrarCargando(mensaje) {
+    ocultarCargando();
+    const el = document.createElement("div");
+    el.id = "toastCargando";
+    el.innerHTML = `<span class="spinner-border spinner-border-sm me-2" style="vertical-align:middle;"></span>${mensaje}`;
+    Object.assign(el.style, {
+        position: "fixed", bottom: "24px", left: "50%", transform: "translateX(-50%)",
+        background: "#1e293b", color: "#fff", padding: "12px 24px",
+        borderRadius: "8px", fontSize: "14px", zIndex: "9999",
+        boxShadow: "0 4px 16px rgba(0,0,0,.3)", display: "flex", alignItems: "center",
+        whiteSpace: "nowrap"
+    });
+    document.body.appendChild(el);
+    _toastCargandoEl = el;
+}
+function ocultarCargando() {
+    if (_toastCargandoEl) { _toastCargandoEl.remove(); _toastCargandoEl = null; }
+}
+
 // ============================================================
 // DETALLE DE MUESTRA (modal de solo lectura)
 // ============================================================
@@ -966,6 +1710,25 @@ async function obtenerDetalleMuestra(id) {
     const response = await fetchConAuth(`${API_URL}/estudios/${id}/detalle`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
+}
+
+async function cargarCatalogoMetodologias(d) {
+    if (!d.parametros || d.parametros.length === 0) return new Map();
+    const matrizId = d.matrizId;
+    const entries = await Promise.all(
+        d.parametros.map(async p => {
+            try {
+                const url = matrizId
+                    ? `${API_URL}/parametros/${p.id}/metodologias?matrizId=${matrizId}`
+                    : `${API_URL}/parametros/${p.id}/metodologias`;
+                const res = await fetchConAuth(url);
+                if (!res.ok) return [p.id, []];
+                const list = await res.json();
+                return [p.id, list.map(pm => ({ id: pm.metodologia.id, nombre: pm.metodologia.nombre }))];
+            } catch { return [p.id, []]; }
+        })
+    );
+    return new Map(entries);
 }
 
 window.verDetalleMuestra = async function(id) {
@@ -983,7 +1746,8 @@ window.verDetalleMuestra = async function(id) {
 
     try {
         const detalle = await obtenerDetalleMuestra(id);
-        renderizarDetalleMuestra(detalle);
+        const metodCatalog = await cargarCatalogoMetodologias(detalle);
+        renderizarDetalleMuestra(detalle, metodCatalog);
         loading.classList.add("d-none");
         contenido.classList.remove("d-none");
     } catch (error) {
@@ -994,41 +1758,82 @@ window.verDetalleMuestra = async function(id) {
 };
 
 function cerrarModalDetalle() {
+    modoEdicionCompleto = false;
+    detalleEstadoActual = null;
+    if (_autoGuardarTimer) {
+        clearTimeout(_autoGuardarTimer);
+        _autoGuardarTimer = null;
+        autoGuardar(); // flush sin await — guarda en background
+    }
+    mostrarAutoGuardadoStatus("");
     document.getElementById("modalDetalleMuestra").classList.remove("visible");
 }
 
-function badgeClassDetalle(estado) {
-    const map = {
-        PENDIENTE: "badge-pendiente",
-        EN_PROCESO: "badge-proceso",
-        COMPLETO_SIN_INFORME: "badge-completo-sin-informe",
-        DEMORADA: "badge-demorada",
-        COMPLETO: "badge-informe",
+function badgeHTML(estado) {
+    const e = (estado || "").toUpperCase();
+    const classMap = {
+        PENDIENTE:                  "badge-pendiente",
+        EN_PROCESO:                 "badge-proceso",
+        COMPLETO_SIN_INFORME:       "badge-completo-sin-informe",
+        INFORME_PENDIENTE_REVISION: "badge-informe-revision",
+        DEMORADA:                   "badge-demorada",
+        COMPLETO:                   "badge-informe",
+        CANCELADO:                  "badge-cancelado",
     };
-    return "badge-estado " + (map[(estado || "").toUpperCase()] || "");
+    const cls = classMap[e] || "";
+    const lbl = labelEstadoDetalle(e);
+    return `<span class="badge-estado ${cls}"><span class="badge-dot"></span>${lbl}</span>`;
 }
 
 function labelEstadoDetalle(estado) {
     const map = {
-        PENDIENTE: "Pendiente",
-        EN_PROCESO: "En proceso",
-        COMPLETO_SIN_INFORME: "Completo sin informe",
-        DEMORADA: "Demorada",
-        COMPLETO: "Completo",
+        PENDIENTE:                  "Pendiente",
+        EN_PROCESO:                 "En proceso",
+        COMPLETO_SIN_INFORME:       "Completo sin informe",
+        INFORME_PENDIENTE_REVISION: "Informe pendiente revisión",
+        DEMORADA:                   "Demorada",
+        COMPLETO:                   "Completo",
+        CANCELADO:                  "Cancelado",
     };
     return map[(estado || "").toUpperCase()] || (estado || "—");
 }
 
-function renderizarDetalleMuestra(d) {
-    document.getElementById("detalleProtocolo").textContent = d.nroProtocolo || d.idMuestra || `#${d.id}`;
+function renderizarDetalleMuestra(d, metodCatalog = new Map()) {
+    document.getElementById("detalleProtocolo").textContent = d.nroProtocolo || `#${d.id}`;
 
-    // El botón "Generar informe" se oculta si ya está COMPLETO,
-    // y se deshabilita si algún parámetro no tiene resultado cargado
-    const btnGenerar = document.getElementById("btnGenerarInforme");
-    if (d.estado === "COMPLETO") {
+    const btnGenerar   = document.getElementById("btnGenerarInforme");
+    const btnEditar    = document.getElementById("btnEditarResultados");
+    const statusEl     = document.getElementById("autoGuardadoStatus");
+    const esCancelado  = d.estado === "CANCELADO";
+    const esCompleto   = d.estado === "COMPLETO";
+    const esPendRev    = d.estado === "INFORME_PENDIENTE_REVISION";
+
+    modoEdicionCompleto = false;
+    detalleEstadoActual = d.estado;
+
+    if (esCancelado) {
         btnGenerar.style.display = "none";
+        btnEditar.style.display = "none";
+        if (statusEl) statusEl.style.display = "none";
+    } else if (esPendRev) {
+        btnGenerar.style.display = "";
+        btnGenerar.disabled = false;
+        btnGenerar.innerHTML = '<i class="bi bi-arrow-repeat"></i> Regenerar informe';
+        btnGenerar.title = "";
+        btnEditar.style.display = "";
+        if (statusEl) statusEl.style.display = "";
+    } else if (esCompleto) {
+        btnGenerar.style.display = "";
+        btnGenerar.disabled = false;
+        btnGenerar.innerHTML = '<i class="bi bi-file-earmark-pdf-fill"></i> Regenerar informe';
+        btnGenerar.title = "";
+        btnEditar.style.display = "";
+        if (statusEl) statusEl.style.display = "";
     } else {
         btnGenerar.style.display = "";
+        btnGenerar.innerHTML = '<i class="bi bi-file-earmark-pdf-fill"></i> Generar informe';
+        btnEditar.style.display = "none";
+        if (statusEl) statusEl.style.display = "";
         const todosCompletos = d.parametros && d.parametros.length > 0 &&
             d.parametros.every(p => p.valorResultado && p.valorResultado.trim() !== "");
         btnGenerar.disabled = !todosCompletos;
@@ -1037,24 +1842,38 @@ function renderizarDetalleMuestra(d) {
 
     // Estado badge
     const estadoEl = document.getElementById("detalleEstado");
-    estadoEl.className = badgeClassDetalle(d.estado);
-    estadoEl.textContent = labelEstadoDetalle(d.estado);
+    estadoEl.className = "";
+    estadoEl.innerHTML = badgeHTML(d.estado);
+
+    // Banner informe desactualizado
+    const bannerInforme = document.getElementById("bannerInformeDesactualizado");
+    if (bannerInforme) bannerInforme.style.display = d.informeDesactualizado ? "flex" : "none";
 
     document.getElementById("detalleCliente").textContent = d.cliente || "—";
-    document.getElementById("detalleIdMuestra").textContent = d.idMuestra || "—";
     document.getElementById("detalleMatrizTipo").textContent = d.matrizNombre || "—";
     document.getElementById("detallePuntoMuestreo").textContent = d.puntoMuestreo || "—";
+    document.getElementById("detalleTipoMuestra").textContent = d.tipoMuestraNombre || "—";
     document.getElementById("detalleFechas").textContent =
         `${formatearFecha(d.fechaIngreso)} → ${d.fechaEntrega ? formatearFecha(d.fechaEntrega) : "sin definir"}`;
 
     // Observaciones
     const wrapObs = document.getElementById("detalleObservacionesWrap");
-    if (d.observaciones) {
-        document.getElementById("detalleObservaciones").textContent = d.observaciones;
-        wrapObs.style.display = "";
+    const obsInput = document.getElementById("detalleObservacionesInput");
+    const obsText = document.getElementById("detalleObservaciones");
+    
+    // Mostrar textarea siempre editable (excepto cuando está cancelado)
+    obsText.style.display = "none";
+    obsInput.style.display = "";
+    obsInput.value = d.observaciones || "";
+    obsInput.readOnly = esCancelado;
+    if (esCancelado) {
+        obsInput.style.opacity = ".6";
+        obsInput.style.cursor = "default";
     } else {
-        wrapObs.style.display = "none";
+        obsInput.style.opacity = "";
+        obsInput.style.cursor = "";
     }
+    wrapObs.style.display = "";
 
     // Normativas (chips)
     const contResoluciones = document.getElementById("detalleResoluciones");
@@ -1084,6 +1903,10 @@ function renderizarDetalleMuestra(d) {
         card.className = "param-card";
 
         let limitesHtml = "";
+        // Determinar si cumple con todos los límites
+        const tieneNoConforme = p.limites && p.limites.some(l => l.cumple === false);
+        const todosCumplen = p.limites && p.limites.length > 0 && p.limites.every(l => l.cumple !== false);
+         
         if (!p.limites || p.limites.length === 0) {
             limitesHtml = `<div class="param-card-limites"><span style="color:var(--color-text-tertiary);font-size:12px">Sin límite normativo asociado</span></div>`;
         } else {
@@ -1100,50 +1923,121 @@ function renderizarDetalleMuestra(d) {
                     badgeClass = "badge-cumple badge-cumple-no";
                     badgeText = "No cumple";
                 }
+                 
+                const limitRowBorder = l.cumple === true  ? '#22c55e'
+                                    : l.cumple === false ? '#dc3545'
+                                    :                      '#d1d5db';
+                const limitRowStyle = `style="border-left:3px solid ${limitRowBorder};padding-left:8px;margin-bottom:6px;padding:8px;border-radius:3px;"`;
+                 
                 return `
-                    <div class="param-limite-row">
+                    <div class="param-limite-row" ${limitRowStyle}>
                         <span class="param-limite-origen">${l.origenNombre}</span>
                         <span class="param-limite-valor">${textoLimite}</span>
                         <span class="${badgeClass}"
-                              data-tipo="${l.tipoLimite || ''}"
+                              data-tipo="${esLimiteAusencia(l) ? 'AUSENCIA' : (l.tipoLimite || '')}"
                               data-min="${l.limiteMin ?? ''}"
                               data-max="${l.limiteMax ?? ''}"
+                              data-texto="${l.limiteTexto ?? ''}"
                         >${badgeText}</span>
                     </div>`;
             }).join("");
             limitesHtml = `<div class="param-card-limites">${filas}</div>`;
         }
 
+        const soloAusencia = p.limites && p.limites.length > 0 && p.limites.every(l => esLimiteAusencia(l));
+        const val = p.valorResultado || "";
+        const bloqueado = esCancelado || esCompleto;
+         
+        // Aplicar color al input según cumplimiento
+        const inputStyle = tieneNoConforme 
+            ? 'style="color:#dc3545;font-weight:600;"'
+            : todosCumplen
+            ? 'style="color:#2e7d32;font-weight:600;"'
+            : '';
+         
+        const inputResultado = soloAusencia
+            ? `<input class="param-resultado-input" type="text" data-parametro-id="${p.id}" data-ausencia="true"
+                   value="${val}" placeholder="Valor o Ausente..."
+                   ${inputStyle}
+                   ${bloqueado ? 'readonly style="opacity:.6;cursor:default' + (tieneNoConforme ? ';color:#dc3545;font-weight:600' : todosCumplen ? ';color:#2e7d32;font-weight:600' : '') + '"' : ''}>`
+            : `<input class="param-resultado-input" type="text" data-parametro-id="${p.id}"
+                   value="${val}" placeholder="Resultado..."
+                   ${inputStyle}
+                   ${bloqueado ? 'readonly style="opacity:.6;cursor:default' + (tieneNoConforme ? ';color:#dc3545;font-weight:600' : todosCumplen ? ';color:#2e7d32;font-weight:600' : '') + '"' : ''}>`;
+
+        const btnAusente = soloAusencia && !bloqueado
+            ? `<button type="button" class="btn-ausente" data-parametro-id="${p.id}" data-valor="Ausente"><span class="btn-dot"></span>Aus</button>
+               <button type="button" class="btn-presencia" data-parametro-id="${p.id}" data-valor="Presencia"><span class="btn-dot"></span>Pres</button>`
+            : "";
+
+        const hayLimites = p.limites && p.limites.length > 0;
+        const nLimites   = hayLimites ? p.limites.length : 0;
+
+        const opcMetod = metodCatalog.get(p.id) || [];
+        let metodoHtml;
+        const metodoStyle = tieneNoConforme 
+            ? 'style="color:#dc3545;font-weight:600;"'
+            : todosCumplen
+            ? 'style="color:#2e7d32;font-weight:600;"'
+            : '';
+        
+        if (opcMetod.length === 0 || bloqueado) {
+            metodoHtml = `<div class="param-card-metodo" ${metodoStyle}>${p.metodologiaNombre || "Sin metodología"}</div>`;
+        } else if (opcMetod.length === 1) {
+            // Una sola metodología: muestra como texto y pre-selecciona con hidden input
+            metodoHtml = `<div class="param-card-metodo" ${metodoStyle}>${esc(opcMetod[0].nombre)}</div>
+                <input type="hidden" class="param-metodologia-hidden" data-parametro-id="${p.id}" value="${opcMetod[0].id}">`;
+        } else {
+            metodoHtml = `<select class="param-metodologia-select" data-parametro-id="${p.id}">
+                <option value="">Sin metodología</option>
+                ${opcMetod.map(m => `<option value="${m.id}"${p.metodologiaId === m.id ? " selected" : ""}>${m.nombre}</option>`).join("")}
+            </select>`;
+        }
+
         card.innerHTML = `
             <div class="param-card-header">
                 <div>
                     <div class="param-card-nombre">${p.nombre} <span class="param-card-unidad">(${p.unidad || "—"})</span></div>
-                    <div class="param-card-metodo">${p.metodologiaNombre || "Sin metodología"}</div>
+                    ${metodoHtml}
                 </div>
                 <div class="param-resultado-wrap">
-                    <input
-                        class="param-resultado-input"
-                        type="text"
-                        data-parametro-id="${p.id}"
-                        value="${p.valorResultado || ''}"
-                        placeholder="Resultado..."
-                    >
+                    ${inputResultado}
+                    ${btnAusente}
                     <span class="param-resultado-unidad">${p.unidad || ""}</span>
+                    ${hayLimites ? `<span class="param-norma-count" style="color:${tieneNoConforme ? '#dc3545' : '#2e7d32'}; font-weight:600;">${nLimites} norma${nLimites !== 1 ? 's' : ''}</span>` : ''}
                 </div>
             </div>
-            <div class="param-obs-wrap">
-                <input
-                    class="param-obs-input"
-                    type="text"
-                    id="obs-param-${p.id}"
-                    value="${p.observacion || ''}"
-                    placeholder="Observación..."
-                >
+            <div class="param-colapsable">
+                ${limitesHtml}
             </div>
-            ${limitesHtml}
         `;
         contParametros.appendChild(card);
     });
+
+    // Re-evaluar colores client-side para parámetros con valor ya cargado
+    // (el servidor puede devolver l.cumple=null para valores como "Presencia")
+    contParametros.querySelectorAll(".param-resultado-input").forEach(input => {
+        if (!input.value || !input.value.trim()) return;
+        const paramCard = input.closest(".param-card");
+        if (!paramCard) return;
+        paramCard.querySelectorAll(".badge-cumple[data-tipo]").forEach(badge => {
+            actualizarBadge(badge, input.value);
+        });
+        const badges = paramCard.querySelectorAll(".badge-cumple");
+        const noCumplen = Array.from(badges).filter(b => b.classList.contains("badge-cumple-no")).length;
+        const cumplen   = Array.from(badges).filter(b => b.classList.contains("badge-cumple-si")).length;
+        const color = noCumplen > 0 ? "#dc3545" : cumplen > 0 ? "#2e7d32" : "";
+        const weight = color ? "600" : "";
+        [input, paramCard.querySelector(".param-card-metodo"), paramCard.querySelector(".param-norma-count")]
+            .forEach(el => { if (el) { el.style.color = color; el.style.fontWeight = weight; } });
+    });
+}
+
+// Devuelve true si el límite representa "debe ser ausente" (tipo AUSENCIA o TEXTO con texto="Ausente")
+function esLimiteAusencia(l) {
+    if (l.tipoLimite === "AUSENCIA") return true;
+    if (l.tipoLimite === "TEXTO" && l.limiteTexto && l.limiteTexto.trim().toLowerCase() === "ausente") return true;
+    return false;
 }
 
 // Formatea un límite según su tipo (MAX, MIN, RANGO, TEXTO) para mostrarlo legible
@@ -1154,37 +2048,122 @@ function formatearLimite(l) {
         case "MIN":
             return `≥ ${l.limiteMin}`;
         case "RANGO":
-            return `${l.limiteMin} – ${l.limiteMax}`;
+            if (l.limiteMin != null && l.limiteMax != null) return `${l.limiteMin} – ${l.limiteMax}`;
+            if (l.limiteTexto) return l.limiteTexto;
+            return "—";
         case "TEXTO":
             return l.limiteTexto || "—";
+        case "AUSENCIA":
+            return "Ausente";
         default:
             return l.limiteTexto || `${l.limiteMin ?? ''} ${l.limiteMax ?? ''}`.trim() || "—";
     }
 }
 
 // Updates a badge-cumple element based on a typed result value
+// Intenta parsear un texto tipo "0,01/0,05" como rango {min, max}
+function parsearRangoTexto(texto) {
+    if (!texto) return null;
+    const parts = texto.replace(/\s/g, "").split("/");
+    if (parts.length === 2) {
+        const min = parseFloat(parts[0].replace(",", "."));
+        const max = parseFloat(parts[1].replace(",", "."));
+        if (!isNaN(min) && !isNaN(max)) return { min, max };
+    }
+    return null;
+}
+
 function actualizarBadge(badge, valorStr) {
     const tipo = badge.dataset.tipo;
-    if (!tipo || tipo === "TEXTO" || !valorStr || !valorStr.trim()) {
+    if (!tipo || !valorStr || !valorStr.trim()) {
         badge.className = "badge-cumple badge-cumple-nd";
         badge.textContent = "Sin evaluar";
         return;
     }
+
+    // AUSENCIA: evaluación por string antes del parseo numérico
+    if (tipo === "AUSENCIA") {
+        const v = valorStr.trim().toLowerCase();
+        let cumple = null;
+        if (v === "ausente") cumple = true;
+        else if (v === "presente" || v === "presencia") cumple = false;
+        else { const n = parseFloat(valorStr.replace(",", ".")); if (!isNaN(n)) cumple = false; }
+        badge.className = cumple === true  ? "badge-cumple badge-cumple-si"
+                        : cumple === false ? "badge-cumple badge-cumple-no"
+                        :                   "badge-cumple badge-cumple-nd";
+        badge.textContent = cumple === true ? "Cumple" : cumple === false ? "No cumple" : "Sin evaluar";
+        return;
+    }
+
+    // TEXTO: solo evalúa si el texto tiene formato de rango "X/Y"
+    if (tipo === "TEXTO") {
+        const rango = parsearRangoTexto(badge.dataset.texto);
+        if (rango) {
+            const valor = parseFloat(valorStr.replace(",", ".").trim());
+            const cumple = isNaN(valor) ? null : (valor >= rango.min && valor <= rango.max);
+            aplicarCumpleBadge(badge, cumple);
+        } else {
+            badge.className = "badge-cumple badge-cumple-nd";
+            badge.textContent = "Sin evaluar";
+        }
+        return;
+    }
+
+    // Valores con prefijo de comparación (<0.05, <=0.05, >5, >=5)
+    const prefixMatch = valorStr.replace(",", ".").trim().match(/^([<>]=?)(.+)$/);
+    if (prefixMatch) {
+        const umbral = parseFloat(prefixMatch[2].trim());
+        if (!isNaN(umbral)) {
+            const esMenor = prefixMatch[1] === "<" || prefixMatch[1] === "<=";
+            let min = parseFloat(badge.dataset.min);
+            let max = parseFloat(badge.dataset.max);
+            if ((isNaN(min) || isNaN(max)) && (tipo === "RANGO" || tipo === "MAX" || tipo === "MIN")) {
+                const rango = parsearRangoTexto(badge.dataset.texto);
+                if (rango) { min = rango.min; max = rango.max; }
+            }
+            let cumple = null;
+            if (esMenor) {
+                if (tipo === "MAX" && !isNaN(max) && umbral <= max) cumple = true;
+            } else {
+                if (tipo === "MAX" && !isNaN(max) && umbral >= max) cumple = false;
+                else if (tipo === "MIN" && !isNaN(min) && umbral >= min) cumple = true;
+            }
+            aplicarCumpleBadge(badge, cumple);
+            return;
+        }
+    }
+
+    // "presencia"/"presente" en un límite numérico → implica detección → No cumple
+    const vLower = valorStr.trim().toLowerCase();
+    if (vLower === "presencia" || vLower === "presente") {
+        aplicarCumpleBadge(badge, false);
+        return;
+    }
+
     const valor = parseFloat(valorStr.replace(",", ".").trim());
     if (isNaN(valor)) {
         badge.className = "badge-cumple badge-cumple-nd";
         badge.textContent = "Sin evaluar";
         return;
     }
-    const min = parseFloat(badge.dataset.min);
-    const max = parseFloat(badge.dataset.max);
+    let min = parseFloat(badge.dataset.min);
+    let max = parseFloat(badge.dataset.max);
+    // Si min/max no están como números, intenta parsear el limiteTexto como "X/Y"
+    if ((isNaN(min) || isNaN(max)) && (tipo === "RANGO" || tipo === "MAX" || tipo === "MIN")) {
+        const rango = parsearRangoTexto(badge.dataset.texto);
+        if (rango) { min = rango.min; max = rango.max; }
+    }
     let cumple;
     switch (tipo) {
-        case "MAX":   cumple = !isNaN(max) && valor <= max; break;
-        case "MIN":   cumple = !isNaN(min) && valor >= min; break;
-        case "RANGO": cumple = !isNaN(min) && !isNaN(max) && valor >= min && valor <= max; break;
+        case "MAX":   cumple = isNaN(max) ? null : valor <= max; break;
+        case "MIN":   cumple = isNaN(min) ? null : valor >= min; break;
+        case "RANGO": cumple = (isNaN(min) || isNaN(max)) ? null : (valor >= min && valor <= max); break;
         default:      cumple = null;
     }
+    aplicarCumpleBadge(badge, cumple);
+}
+
+function aplicarCumpleBadge(badge, cumple) {
     if (cumple === true) {
         badge.className = "badge-cumple badge-cumple-si";
         badge.textContent = "Cumple";
@@ -1197,54 +2176,220 @@ function actualizarBadge(badge, valorStr) {
     }
 }
 
-async function onGuardarResultados() {
+function dispararAutoGuardar() {
+    if (detalleEstadoActual === "COMPLETO" && !modoEdicionCompleto) return;
+    if (_autoGuardarTimer) clearTimeout(_autoGuardarTimer);
+    mostrarAutoGuardadoStatus("pending");
+    _autoGuardarTimer = setTimeout(autoGuardar, 1500);
+}
+
+async function autoGuardar() {
+    _autoGuardarTimer = null;
     if (!detalleAnalisisId) return;
 
-    const inputs = document.querySelectorAll(".param-resultado-input");
-    const resultados = [];
-    inputs.forEach(input => {
-        const parametroId = parseInt(input.dataset.parametroId);
-        const obsInput = document.getElementById(`obs-param-${parametroId}`);
-        resultados.push({
-            parametroId,
-            valorResultado: input.value.trim() || null,
-            observacion: obsInput ? (obsInput.value.trim() || null) : null,
-        });
-    });
+    if (_autoGuardarController) {
+        _autoGuardarController.abort();
+        _autoGuardarController = null;
+    }
 
-    const btn = document.getElementById("btnGuardarResultados");
-    const textoOriginal = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Guardando...`;
+    const controller = new AbortController();
+    _autoGuardarController = controller;
 
+    mostrarAutoGuardadoStatus("saving");
     try {
+        const inputs = document.querySelectorAll(".param-resultado-input");
+        const resultados = [];
+        inputs.forEach(input => {
+            const parametroId = parseInt(input.dataset.parametroId);
+            const rawVal = input.value.trim();
+            const selectMetod = document.querySelector(`.param-metodologia-select[data-parametro-id="${parametroId}"]`);
+            const hiddenMetod = document.querySelector(`.param-metodologia-hidden[data-parametro-id="${parametroId}"]`);
+            const metodRaw = selectMetod ? selectMetod.value : (hiddenMetod ? hiddenMetod.value : null);
+            resultados.push({
+                parametroId,
+                valorResultado: rawVal !== "" ? rawVal : null,
+                metodologiaId: metodRaw ? (parseInt(metodRaw) || null) : null,
+            });
+        });
         const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/resultados`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(resultados),
+            signal: controller.signal,
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        mostrarToast("Resultados guardados correctamente.");
-        cerrarModalDetalle();
+        mostrarAutoGuardadoStatus("saved");
     } catch (err) {
-        console.error("Error guardando resultados:", err);
-        mostrarToast("Error al guardar los resultados.", true);
+        if (err.name === "AbortError") return;
+        console.error("Error auto-guardando:", err);
+        mostrarAutoGuardadoStatus("error");
     } finally {
-        btn.disabled = false;
-        btn.innerHTML = textoOriginal;
+        if (_autoGuardarController === controller) _autoGuardarController = null;
     }
+}
+
+function mostrarAutoGuardadoStatus(estado) {
+    const el = document.getElementById("autoGuardadoStatus");
+    if (!el) return;
+    el.className = "autosave-status";
+    if (estado === "pending") {
+        el.textContent = "";
+    } else if (estado === "saving") {
+        el.textContent = "Guardando...";
+        el.classList.add("autosave-saving");
+    } else if (estado === "saved") {
+        el.textContent = "✓ Guardado";
+        el.classList.add("autosave-saved");
+        setTimeout(() => { if (el.classList.contains("autosave-saved")) el.textContent = ""; }, 3000);
+    } else if (estado === "error") {
+        el.textContent = "Error al guardar";
+        el.classList.add("autosave-error");
+    } else {
+        el.textContent = "";
+    }
+}
+
+// ── Modal de selección de equipos ────────────────────────────
+function abrirModalEquipos() {
+    const overlay      = document.getElementById("modalEquiposInforme");
+    const lista        = document.getElementById("equiposInformeList");
+    const loading      = document.getElementById("equiposInformeLoading");
+    const vacio        = document.getElementById("equiposInformeVacio");
+    const lblTodos     = document.getElementById("equiposSeleccionarTodos");
+    const chkTodos     = document.getElementById("checkSeleccionarTodos");
+
+    lista.style.display    = "none";
+    loading.style.display  = "block";
+    vacio.style.display    = "none";
+    lblTodos.style.display = "none";
+    chkTodos.checked       = false;
+    overlay.classList.add("visible");
+
+    fetchConAuth(`${API_URL}/equipos`)
+        .then(r => r.json())
+        .then(equipos => {
+            loading.style.display = "none";
+            if (!equipos || equipos.length === 0) {
+                vacio.style.display = "block";
+                return;
+            }
+            lista.innerHTML = equipos.map(eq => `
+                <label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid var(--color-border);border-radius:6px;cursor:pointer;font-size:13px;">
+                    <input type="checkbox" class="equipo-check" value="${eq.id}" style="margin-top:2px;flex-shrink:0;">
+                    <span>
+                        <strong>${escHtml(eq.nombre)}</strong>
+                        ${eq.marca || eq.modelo ? `<span style="color:var(--color-text-secondary)"> — ${[eq.marca, eq.modelo].filter(Boolean).join(' ')}</span>` : ''}
+                        ${eq.certificacion ? `<br><span style="font-size:11px;color:var(--color-text-secondary);">${escHtml(eq.certificacion)}</span>` : ''}
+                    </span>
+                </label>`).join('');
+            lista.style.display    = "flex";
+            lblTodos.style.display = "flex";
+
+            chkTodos.addEventListener("change", () => {
+                document.querySelectorAll(".equipo-check").forEach(cb => cb.checked = chkTodos.checked);
+            });
+            lista.addEventListener("change", () => {
+                const todos = document.querySelectorAll(".equipo-check");
+                chkTodos.checked = [...todos].every(cb => cb.checked);
+            });
+        })
+        .catch(() => {
+            loading.style.display = "none";
+            vacio.style.display   = "block";
+        });
+}
+
+function cerrarModalEquipos() {
+    document.getElementById("modalEquiposInforme").classList.remove("visible");
+}
+
+function escHtml(s) {
+    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
 async function onGenerarInforme() {
     if (!detalleAnalisisId) return;
+    
+    // Obtener observaciones del campo en el modal de detalle
+    const obsInput = document.getElementById("detalleObservacionesInput");
+    const nuevasObservaciones = obsInput ? obsInput.value.trim() : "";
+    
+    try {
+        // Guardar observaciones en la BD
+        const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/observaciones`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ observaciones: nuevasObservaciones || null })
+        });
+        
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || `Error HTTP ${resp.status}`);
+        }
+        
+        // Cerrar modal de detalle y abrir modal de equipos
+        cerrarModalDetalle();
+        abrirModalEquipos();
+        
+    } catch (err) {
+        console.error("Error guardando observaciones:", err);
+        mostrarToast(`Error al guardar observaciones: ${err.message}`, true);
+    }
+}
 
-    const btn = document.getElementById("btnGenerarInforme");
-    const textoOriginal = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Generando...`;
+// Parámetros guardados para el paso de confirmación del preview
+let _previewEquipoIds             = [];
+let _previewIncluirConclusion     = true;
+let _previewIncluirConclusionAuto = true;
+let _previewBlobUrl               = null;
+let _previewModoRevision          = false;
+
+function _getEquiposSeleccionados() {
+    return Array.from(document.querySelectorAll(".equipo-check:checked")).map(cb => Number(cb.value));
+}
+
+async function ejecutarGeneracionInforme(equipoIds) {
+    const incluirConclusion     = document.getElementById("checkIncluirConclusion")?.checked ?? true;
+    const incluirConclusionAuto = document.getElementById("checkIncluirConclusionAuto")?.checked ?? true;
+    cerrarModalEquipos();
+    mostrarCargando("Generando informe PDF, por favor espere…");
 
     try {
         const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/generar-informe`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                equipoIds: equipoIds || [],
+                preview: false,
+                incluirConclusion,
+                incluirConclusionAuto
+            })
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || `Error HTTP ${resp.status}`);
+        }
+
+        ocultarCargando();
+        mostrarToast("Informe generado. Queda pendiente de revisión antes de publicarse al cliente.");
+        cerrarModalDetalle();
+        await cargarMuestrasActivas();
+
+    } catch (err) {
+        ocultarCargando();
+        console.error("Error generando informe:", err);
+        mostrarToast(`Error al generar el informe: ${err.message}`, true);
+    }
+}
+
+async function confirmarInformeDefinitivo() {
+    const btn = document.getElementById("previewInformeConfirmar");
+    const textoOrig = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Confirmando…`; }
+
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/confirmar-informe`, {
             method: "POST"
         });
 
@@ -1253,29 +2398,148 @@ async function onGenerarInforme() {
             throw new Error(err.message || `Error HTTP ${resp.status}`);
         }
 
-        // Descarga el PDF directamente en el navegador
-        const blob = await resp.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `informe-${detalleAnalisisId}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        mostrarToast("Informe confirmado. El cliente ya puede verlo.");
+        descartarPreview();
+        await cargarMuestrasActivas();
 
-        mostrarToast("Informe generado y descargado correctamente.");
+    } catch (err) {
+        console.error("Error confirmando informe:", err);
+        mostrarToast(`Error al confirmar el informe: ${err.message}`, true);
+        if (btn) { btn.disabled = false; btn.innerHTML = textoOrig; }
+    }
+}
+
+async function confirmarInforme() {
+    const btnConf = document.getElementById("previewInformeConfirmar");
+    const textoOrig = btnConf.innerHTML;
+    btnConf.disabled = true;
+    btnConf.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Guardando…`;
+
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/generar-informe`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                equipoIds:            _previewEquipoIds,
+                preview:              false,
+                incluirConclusion:    _previewIncluirConclusion,
+                incluirConclusionAuto: _previewIncluirConclusionAuto
+            })
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || `Error HTTP ${resp.status}`);
+        }
+
+        descartarPreview();
+        mostrarToast("Informe guardado correctamente. El cliente ya puede verlo.");
         cerrarModalDetalle();
         await cargarMuestrasActivas();
 
     } catch (err) {
-        console.error("Error generando informe:", err);
-        mostrarToast(`Error al generar el informe: ${err.message}`, true);
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = textoOriginal;
+        console.error("Error confirmando informe:", err);
+        mostrarToast(`Error al guardar el informe: ${err.message}`, true);
+        btnConf.disabled = false;
+        btnConf.innerHTML = textoOrig;
     }
 }
+
+function descartarPreview() {
+    document.getElementById("modalPreviewInforme").classList.remove("visible");
+    const frame = document.getElementById("previewInformeFrame");
+    frame.src = "";
+    frame.style.display = "none";
+    if (_previewBlobUrl) { URL.revokeObjectURL(_previewBlobUrl); _previewBlobUrl = null; }
+    if (_previewModoRevision) {
+        document.getElementById("previewInformeTitulo").textContent = "Informe";
+        document.getElementById("previewInformeConfirmar").innerHTML = '<i class="bi bi-cloud-check-fill"></i> Confirmar y guardar';
+        document.getElementById("previewInformeDescartar").innerHTML = '<i class="bi bi-x-circle"></i> Descartar';
+        _previewModoRevision = false;
+    }
+}
+
+window.verInformeEnRevision = async function(id) {
+    detalleAnalisisId = id;
+    _previewModoRevision = true;
+
+    const loading = document.getElementById("previewInformeLoading");
+    const frame   = document.getElementById("previewInformeFrame");
+
+    const btnConfirmar = document.getElementById("previewInformeConfirmar");
+    document.getElementById("previewInformeTitulo").textContent = "Revisión de informe";
+    btnConfirmar.innerHTML  = '<i class="bi bi-check-circle-fill"></i> Aprobar informe';
+    btnConfirmar.disabled   = false;
+    document.getElementById("previewInformeDescartar").innerHTML = '<i class="bi bi-x-circle"></i> Cerrar';
+
+    loading.style.display = "flex";
+    frame.style.display   = "none";
+    frame.src             = "";
+    document.getElementById("modalPreviewInforme").classList.add("visible");
+
+    try {
+        const archResp = await fetchConAuth(`${API_URL}/estudios/${id}/archivos`);
+        if (!archResp.ok) throw new Error(`HTTP ${archResp.status}`);
+        const archivos = await archResp.json();
+        const informe  = [...archivos].reverse().find(a => a.tipo === "INFORME");
+
+        if (!informe) {
+            mostrarToast("No se encontró el informe generado.", true);
+            descartarPreview();
+            return;
+        }
+
+        const pdfResp = await fetchConAuth(`${API_URL}/estudios/${id}/archivos/${informe.id}`);
+        if (!pdfResp.ok) throw new Error(`HTTP ${pdfResp.status}`);
+        const blob = await pdfResp.blob();
+        _previewBlobUrl = URL.createObjectURL(blob);
+
+        frame.src             = _previewBlobUrl;
+        loading.style.display = "none";
+        frame.style.display   = "block";
+
+    } catch (err) {
+        console.error("Error cargando informe para revisión:", err);
+        mostrarToast("Error al cargar el informe.", true);
+        descartarPreview();
+    }
+};
+
+// Listeners del modal de equipos
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("equiposInformeClose").addEventListener("click", cerrarModalEquipos);
+    document.getElementById("equiposInformeCancelar").addEventListener("click", cerrarModalEquipos);
+
+    document.getElementById("btnGenerarSinEquipos").addEventListener("click", () => {
+        ejecutarGeneracionInforme([]);
+    });
+
+    document.getElementById("btnConfirmarEquipos").addEventListener("click", () => {
+        ejecutarGeneracionInforme(_getEquiposSeleccionados());
+    });
+
+    document.getElementById("btnConfirmarInforme")?.addEventListener("click", confirmarInformeDefinitivo);
+
+    document.getElementById("previewInformeClose").addEventListener("click", descartarPreview);
+    document.getElementById("previewInformeDescartar").addEventListener("click", descartarPreview);
+    document.getElementById("previewInformeConfirmar").addEventListener("click", () => {
+        if (_previewModoRevision) confirmarInformeDefinitivo();
+        else confirmarInforme();
+    });
+    document.getElementById("modalPreviewInforme").addEventListener("click", e => {
+        if (e.target === document.getElementById("modalPreviewInforme")) descartarPreview();
+    });
+
+    const chkConclusion     = document.getElementById("checkIncluirConclusion");
+    const chkConclusionAuto = document.getElementById("checkIncluirConclusionAuto");
+    const labelAuto         = document.getElementById("labelConclusionAuto");
+    chkConclusion.addEventListener("change", () => {
+        const on = chkConclusion.checked;
+        chkConclusionAuto.disabled = !on;
+        labelAuto.style.opacity    = on ? "1" : "0.4";
+        labelAuto.style.pointerEvents = on ? "" : "none";
+    });
+});
 
 // Recalcula si el botón "Generar informe" debe estar habilitado
 // según si todos los inputs de resultado tienen valor
@@ -1289,28 +2553,155 @@ function recalcularEstadoBtnGenerarInforme() {
     btnGenerar.title = todosCompletos ? "" : "Faltan resultados en uno o más parámetros";
 }
 
-// Genera el informe directamente desde la fila de la tabla (sin abrir el modal)
-window.onGenerarInformeDesdeTabla = async function(id) {
+// Genera el informe directamente desde la fila de la tabla (sin abrir el modal de detalle)
+window.onGenerarInformeDesdeTabla = function(id) {
     detalleAnalisisId = id;
-    await onGenerarInforme();
+    abrirModalEquipos();
 };
 
 // ============================================================
-// ALTA DE INFORME (subir PDF desde PC)
+// ARCHIVOS DE MUESTRA (múltiples PDFs)
 // ============================================================
 let altaInformeAnalisisId = null;
 
-window.abrirAltaInforme = function(id, protocolo) {
+window.abrirAltaInforme = async function(id, protocolo) {
     altaInformeAnalisisId = id;
-    document.getElementById("altaInformeTitulo").textContent = `Alta de informe — ${protocolo}`;
+    document.getElementById("altaInformeTitulo").textContent = `Archivos — ${protocolo}`;
     document.getElementById("inputAltaInformePdf").value = "";
     document.getElementById("altaInformeError").style.display = "none";
     document.getElementById("modalAltaInforme").classList.add("visible");
+    await cargarListaArchivos(id);
 };
 
 function cerrarAltaInforme() {
     document.getElementById("modalAltaInforme").classList.remove("visible");
     altaInformeAnalisisId = null;
+}
+
+async function cargarListaArchivos(analisisId) {
+    const contenedor = document.getElementById("listaArchivos");
+    const vacia = document.getElementById("listaArchivosVacia");
+    contenedor.innerHTML = `<span class="text-muted" style="font-size:13px;">Cargando...</span>`;
+
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${analisisId}/archivos`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const archivos = await resp.json();
+
+        contenedor.innerHTML = "";
+        if (archivos.length === 0) {
+            contenedor.innerHTML = `<span class="text-muted" style="font-size:13px;">Sin archivos todavía.</span>`;
+            return;
+        }
+
+        archivos.forEach(a => {
+            const esFact = a.tipo === "FACTURA";
+            const esDesact = !esFact && a.desactualizado;
+            const badge = esFact
+                ? `<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:#ede9fe;color:#6366f1;">FACTURA</span>`
+                : esDesact
+                    ? `<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:#fef9c3;color:#854d0e;">INFORME DESACTUALIZADO</span>`
+                    : `<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:#dcfce7;color:#16a34a;">INFORME</span>`;
+            const fila = document.createElement("div");
+            fila.style.cssText = "display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:6px; background:var(--bg-card, #f8f9fa); border:1px solid var(--border-color, #dee2e6);";
+            fila.innerHTML = `
+                <i class="bi bi-file-earmark-pdf-fill" style="color:#dc3545; font-size:15px;"></i>
+                ${badge}
+                <span style="flex:1; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+                      title="${a.nombre || ''}">${a.nombre || 'Archivo'}</span>
+                <span style="font-size:11px; color:#888;">${formatearFecha(a.createdAt)}</span>
+                <button class="btn-accion" title="Descargar"
+                        onclick="descargarArchivoModal(${analisisId}, ${a.id}, '${(a.nombre || 'archivo').replace(/'/g, '')}')">
+                    <i class="bi bi-download"></i>
+                </button>
+                <button class="btn-accion btn-accion-rojo" title="Eliminar"
+                        onclick="eliminarArchivoModal(${analisisId}, ${a.id}, this)">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            `;
+            contenedor.appendChild(fila);
+        });
+    } catch (err) {
+        console.error("Error cargando archivos:", err);
+        contenedor.innerHTML = `<span style="color:#dc3545; font-size:13px;">Error al cargar los archivos.</span>`;
+    }
+}
+
+window.descargarArchivoModal = function(analisisId, archivoId, nombre) {
+    const token = localStorage.getItem("token");
+    fetch(`${API_URL}/estudios/${analisisId}/archivos/${archivoId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(r => r.blob())
+    .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = nombre;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    })
+    .catch(err => mostrarToast("Error al descargar el archivo.", true));
+};
+
+window.eliminarArchivoModal = async function(analisisId, archivoId, btn) {
+    if (!confirm("¿Eliminar este archivo? Esta acción no se puede deshacer.")) return;
+    btn.disabled = true;
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${analisisId}/archivos/${archivoId}`, {
+            method: "DELETE"
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        mostrarToast("Archivo eliminado.");
+        await cargarListaArchivos(analisisId);
+        await cargarMuestrasActivas();
+    } catch (err) {
+        console.error("Error eliminando archivo:", err);
+        mostrarToast("Error al eliminar el archivo.", true);
+        btn.disabled = false;
+    }
+};
+
+// ── Cancelar muestra ──────────────────────────────────────
+let _cancelarMuestraId = null;
+
+window.abrirModalCancelar = function(id, codigo) {
+    _cancelarMuestraId = id;
+    document.getElementById("modalCancelarMsg").textContent =
+        `¿Cancelar la muestra ${codigo}? Esta acción no se puede revertir.`;
+    document.getElementById("inputMotivoCancelacionM").value = "";
+    document.getElementById("modalCancelarMuestra").classList.add("visible");
+    document.getElementById("inputMotivoCancelacionM").focus();
+};
+
+function cerrarModalCancelar() {
+    document.getElementById("modalCancelarMuestra").classList.remove("visible");
+    _cancelarMuestraId = null;
+}
+
+async function confirmarCancelarMuestra() {
+    if (!_cancelarMuestraId) return;
+    const motivo = document.getElementById("inputMotivoCancelacionM").value.trim();
+    const btn = document.getElementById("btnConfirmarCancelar");
+    btn.disabled = true;
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${_cancelarMuestraId}/cancelar`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ motivo: motivo || null }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        mostrarToast("Muestra cancelada.");
+        cerrarModalCancelar();
+        await cargarMuestrasActivas();
+    } catch (err) {
+        console.error("Error cancelando muestra:", err);
+        mostrarToast("No se pudo cancelar la muestra.", true);
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 async function onUploadAltaInforme() {
@@ -1336,8 +2727,10 @@ async function onUploadAltaInforme() {
     btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Subiendo...`;
 
     try {
+        const tipo = document.querySelector('input[name="tipoArchivo"]:checked')?.value || "FACTURA";
         const formData = new FormData();
         formData.append("file", file);
+        formData.append("tipo", tipo);
 
         const resp = await fetchConAuth(`${API_URL}/estudios/${altaInformeAnalisisId}/documento`, {
             method: "POST",
@@ -1345,12 +2738,13 @@ async function onUploadAltaInforme() {
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-        mostrarToast("Informe subido correctamente.");
-        cerrarAltaInforme();
+        fileInput.value = "";
+        mostrarToast("Archivo subido correctamente.");
+        await cargarListaArchivos(altaInformeAnalisisId);
         await cargarMuestrasActivas();
     } catch (err) {
-        console.error("Error al subir informe:", err);
-        errEl.textContent = "Error al subir el informe. Intentá nuevamente.";
+        console.error("Error al subir archivo:", err);
+        errEl.textContent = "Error al subir el archivo. Intentá nuevamente.";
         errEl.style.display = "block";
     } finally {
         btn.disabled = false;
@@ -1358,12 +2752,76 @@ async function onUploadAltaInforme() {
     }
 }
 
-function init() {
+// ============================================================
+// PLANTILLAS — carga y aplicación en el wizard de nueva muestra
+// ============================================================
+
+async function cargarPlantillas() {
+    try {
+        const resp = await fetchConAuth(`${API_URL}/plantillas`);
+        if (!resp.ok) return;
+        plantillasCache = await resp.json();
+    } catch (e) {
+        console.warn("No se pudieron cargar plantillas:", e);
+        plantillasCache = [];
+    }
+    const select = document.getElementById("selectPlantilla");
+    if (!select) return;
+    select.innerHTML = '<option value="">Desde plantilla...</option>';
+    plantillasCache.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.nombre;
+        select.appendChild(opt);
+    });
+    select.addEventListener("change", (e) => {
+        aplicarPlantilla(e.target.value);
+        e.target.value = "";
+    });
+}
+
+function aplicarPlantilla(plantillaId) {
+    if (!plantillaId) return;
+    const plantilla = plantillasCache.find(p => String(p.id) === String(plantillaId));
+    if (!plantilla) return;
+
+    const params = plantilla.parametros || [];
+
+    // Destildar todos los parámetros visibles sin eliminarlos
+    document.querySelectorAll(".check-parametro").forEach(cb => {
+        cb.checked = false;
+        cb.closest(".param-select-card")?.classList.remove("selected");
+    });
+    actualizarContadorParams();
+
+    // Para cada parámetro de la plantilla: tildar si ya existe, agregar si no
+    const plantillaIds = new Set(params.map(p => p.id));
+    params.forEach(p => {
+        const existente = document.getElementById(`check-param-${p.id}`);
+        if (existente) {
+            existente.checked = true;
+            existente.closest(".param-select-card")?.classList.add("selected");
+        } else {
+            agregarParametroALaLista(p, "manual");
+        }
+    });
+    actualizarContadorParams();
+
+    if (params.length > 0) {
+        mostrarToast(`Plantilla "${plantilla.nombre}" — ${params.length} parámetro${params.length > 1 ? 's' : ''} seleccionado${params.length > 1 ? 's' : ''}.`, "success");
+    } else {
+        mostrarToast(`La plantilla "${plantilla.nombre}" no tiene parámetros configurados.`, "info");
+    }
+}
+
+async function init() {
     inicializarHeader();
-    cargarClientes();
-    cargarMatrices();
+    await Promise.all([cargarClientes(), cargarMatrices(), cargarPlantillas()]);
     cargarMuestrasActivas();
     vincularEventos();
+    if (new URLSearchParams(location.search).get('nueva') === '1') {
+        abrirModal();
+    }
 }
 
 if (document.readyState === "loading") {
@@ -1371,3 +2829,127 @@ if (document.readyState === "loading") {
 } else {
     init();
 }
+// ──────────────────────────────────────────
+// EXPORTACIÓN WORD
+// ──────────────────────────────────────────
+
+window.toggleInformeDropdown = function(id, event) {
+    event.stopPropagation();
+    const panel = document.getElementById(`inf-panel-${id}`);
+    const isOpen = panel.classList.contains("open");
+    cerrarInformeDropdowns();
+    if (!isOpen) panel.classList.add("open");
+};
+
+function cerrarInformeDropdowns() {
+    document.querySelectorAll(".informe-dropdown-panel.open")
+            .forEach(p => p.classList.remove("open"));
+}
+
+document.addEventListener("click", cerrarInformeDropdowns);
+
+window.descargarPdf = async function(id, protocolo) {
+    mostrarCargando("Descargando informe PDF…");
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${id}/resultado`);
+        if (!resp.ok) throw new Error("Error al obtener el informe");
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `informe-${protocolo || id}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+        ocultarCargando();
+    } catch (err) {
+        ocultarCargando();
+        console.error(err);
+        mostrarToast("No se pudo descargar el informe PDF.", true);
+    }
+};
+
+window.descargarWord = async function(id, protocolo) {
+    mostrarCargando("Generando archivo Word…");
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/${id}/export`);
+        if (!resp.ok) throw new Error("Error al generar el archivo");
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `muestra-${protocolo || id}.docx`;
+        a.click();
+        URL.revokeObjectURL(url);
+        ocultarCargando();
+    } catch (err) {
+        ocultarCargando();
+        console.error(err);
+        mostrarToast("No se pudo descargar el archivo Word.", true);
+    }
+};
+
+function parseFechaExport(ddmmyyyy) {
+    if (!ddmmyyyy || ddmmyyyy.length !== 10) return null;
+    const [d, m, y] = ddmmyyyy.split("/");
+    if (!d || !m || !y || y.length !== 4) return null;
+    return `${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;
+}
+
+function mascaraFecha(input) {
+    input.addEventListener("input", function() {
+        let v = this.value.replace(/\D/g, "").substring(0, 8);
+        if (v.length >= 3) v = v.substring(0,2) + "/" + v.substring(2);
+        if (v.length >= 6) v = v.substring(0,5) + "/" + v.substring(5);
+        this.value = v;
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const desde = document.getElementById("exportDesde");
+    const hasta = document.getElementById("exportHasta");
+    if (desde) mascaraFecha(desde);
+    if (hasta) mascaraFecha(hasta);
+});
+
+window.exportarRango = async function() {
+    const desdeRaw = document.getElementById("exportDesde").value;
+    const hastaRaw = document.getElementById("exportHasta").value;
+    const desde = parseFechaExport(desdeRaw);
+    const hasta  = parseFechaExport(hastaRaw);
+
+    if (!desde || !hasta) {
+        alert("Ingresá las fechas en formato dd/mm/aaaa.");
+        return;
+    }
+    if (desde > hasta) {
+        alert("La fecha de inicio no puede ser mayor que la fecha fin.");
+        return;
+    }
+
+    const btn = document.querySelector(".btn-export-word");
+    const textoOriginal = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="bi bi-hourglass-split"></i> Generando...`;
+
+    try {
+        const resp = await fetchConAuth(`${API_URL}/estudios/export?desde=${desde}&hasta=${hasta}`);
+        if (resp.status === 404) {
+            alert("No hay muestras en ese rango de fechas.");
+            return;
+        }
+        if (!resp.ok) throw new Error("Error al generar el ZIP");
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `export_${desde}_${hasta}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        console.error(err);
+        alert("No se pudo generar la exportación.");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = textoOriginal;
+    }
+};

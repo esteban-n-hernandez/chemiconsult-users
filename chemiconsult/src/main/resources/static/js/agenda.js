@@ -11,12 +11,23 @@ let muestreoEditandoId = null;
 let clientesCache = [];
 let sucursalesCache = {};
 let usuariosCache = [];
+let tipoFiltroActivo = '';
 
 const COLORES = {
     PENDIENTE:  '#f59e0b',
     CONFIRMADO: '#5EA504',
     REALIZADO:  '#64748b',
     CANCELADO:  '#ef4444'
+};
+
+const TIPO_LABELS = {
+    MUESTREO:       'Muestreo',
+    COMPRA_INSUMOS: 'Compra de insumos',
+    VENCIMIENTO:    'Vencimiento',
+    OTRO:           'Otro',
+    DOCUMENTACION:  'Vencimiento',
+    VISITA_TECNICA: 'Vencimiento',
+    ANALISIS:       'Muestreo'
 };
 
 // ── Auth helper ───────────────────────────────────────────
@@ -70,13 +81,24 @@ async function cargarEventos(info, successCallback, failureCallback) {
         const start = info.startStr.substring(0, 19);
         const end   = info.endStr.substring(0, 19);
         const data  = await apiFetch(`${API_URL}/muestreos?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
-        const eventos = (data || []).map(m => ({
-            id:    String(m.id),
-            title: m.clienteNombre || 'Muestreo',
-            start: m.fechaHora,
-            color: COLORES[m.estado] || '#5EA504',
-            extendedProps: m
-        }));
+        let eventos = (data || []).map(m => {
+            const tipo = m.tipo || 'MUESTREO';
+            const title = tipo === 'VENCIMIENTO' && m.documentacion
+                ? m.documentacion
+                : (tipo === 'MUESTREO' && m.clienteNombre)
+                    ? m.clienteNombre
+                    : (TIPO_LABELS[tipo] || 'Evento');
+            return {
+                id:    String(m.id),
+                title,
+                start: m.fechaHora,
+                color: COLORES[m.estado] || '#5EA504',
+                extendedProps: m
+            };
+        });
+        if (tipoFiltroActivo) {
+            eventos = eventos.filter(ev => (ev.extendedProps.tipo || 'MUESTREO') === tipoFiltroActivo);
+        }
         successCallback(eventos);
     } catch (e) {
         console.error('Error cargando muestreos:', e);
@@ -95,12 +117,29 @@ function cambiarVista(vista, btn) {
 function abrirDetalle(event) {
     const m = event.extendedProps;
 
-    document.getElementById('detalle-cliente').textContent    = m.clienteNombre || '—';
-    document.getElementById('detalle-sucursal').textContent   = m.sucursalNombre || '—';
-    document.getElementById('detalle-fecha').textContent       = formatearFecha(m.fechaHora);
-    document.getElementById('detalle-responsable').textContent = m.responsableNombre || 'Sin asignar';
-    document.getElementById('detalle-direccion').textContent  = m.direccion || '—';
-    document.getElementById('detalle-obs').textContent        = m.observaciones || '—';
+    const tipoEl = document.getElementById('detalle-tipo');
+    if (tipoEl) tipoEl.textContent = TIPO_LABELS[m.tipo || 'MUESTREO'] || 'Muestreo';
+
+    const esVencimiento = (m.tipo === 'VENCIMIENTO');
+    const rowCliente  = document.getElementById('detalle-row-cliente');
+    const rowSucursal = document.getElementById('detalle-row-sucursal');
+    const rowDoc      = document.getElementById('detalle-row-documentacion');
+    const rowDeQuien  = document.getElementById('detalle-row-dequien');
+    if (rowCliente)  rowCliente.style.display  = esVencimiento ? 'none' : '';
+    if (rowSucursal) rowSucursal.style.display = esVencimiento ? 'none' : '';
+    if (rowDoc)      rowDoc.style.display      = esVencimiento ? '' : 'none';
+    if (rowDeQuien)  rowDeQuien.style.display  = esVencimiento ? '' : 'none';
+    const rowDireccion = document.getElementById('detalle-row-direccion');
+    if (rowDireccion) rowDireccion.style.display = esVencimiento ? 'none' : '';
+
+    document.getElementById('detalle-cliente').textContent       = m.clienteNombre || '—';
+    document.getElementById('detalle-sucursal').textContent      = m.sucursalNombre || '—';
+    document.getElementById('detalle-documentacion').textContent = m.documentacion || '—';
+    document.getElementById('detalle-dequien').textContent       = m.deQuien || '—';
+    document.getElementById('detalle-fecha').textContent          = formatearFecha(m.fechaHora);
+    document.getElementById('detalle-responsable').textContent    = m.responsableNombre || 'Sin asignar';
+    document.getElementById('detalle-direccion').textContent      = m.direccion || '—';
+    document.getElementById('detalle-obs').textContent            = m.observaciones || '—';
 
     const badge = document.getElementById('detalle-estado');
     badge.textContent = labelEstado(m.estado);
@@ -124,7 +163,7 @@ function renderBotonesEstado(id, estadoActual) {
     container.innerHTML = opciones
         .filter(o => o.valor !== estadoActual)
         .map(o => `
-            <button class="btn btn-sm estado-badge estado-${o.valor} border-0"
+            <button class="estado-badge estado-${o.valor}"
                     onclick="cambiarEstado(${id}, '${o.valor}')">
                 ${o.label}
             </button>`)
@@ -138,7 +177,7 @@ async function cambiarEstado(id, estado) {
         calendar.refetchEvents();
         mostrarToast('Estado actualizado');
     } catch {
-        mostrarToast('Error al actualizar estado', true);
+        mostrarToast('Error al actualizar estado', 'danger');
     }
 }
 
@@ -149,15 +188,31 @@ function abrirNuevoEnFecha(dateStr) {
 
 function abrirNuevo() { abrirFormulario({}); }
 
+function actualizarVisibilidadCliente(tipo) {
+    const secCliente = document.getElementById('form-cliente-section');
+    const secVenc    = document.getElementById('form-vencimiento-section');
+    const secDonde   = document.getElementById('form-donde-section');
+    if (secCliente) secCliente.style.display = tipo === 'MUESTREO' ? '' : 'none';
+    if (secVenc)    secVenc.style.display    = tipo === 'VENCIMIENTO' ? '' : 'none';
+    if (secDonde)   secDonde.style.display   = tipo === 'VENCIMIENTO' ? 'none' : '';
+}
+
 async function abrirFormulario(m = {}) {
     muestreoEditandoId = m.id || null;
 
-    document.getElementById('formModalTitle').textContent = m.id ? 'Editar muestreo' : 'Nuevo muestreo';
-    document.getElementById('form-fecha').value     = m.fechaHora ? m.fechaHora.substring(0, 16) : '';
-    document.getElementById('form-direccion').value = m.direccion || '';
-    document.getElementById('form-obs').value        = m.observaciones || '';
+    document.getElementById('formModalTitle').textContent = m.id ? 'Editar evento' : 'Nuevo evento';
+    document.getElementById('form-fecha').value          = m.fechaHora ? m.fechaHora.substring(0, 16) : '';
+    document.getElementById('form-direccion').value      = m.direccion || '';
+    document.getElementById('form-obs').value            = m.observaciones || '';
+    document.getElementById('form-documentacion').value  = m.documentacion || '';
+    document.getElementById('form-dequien').value        = m.deQuien || '';
     const radioEstado = document.querySelector(`input[name="form-estado"][value="${m.estado || 'PENDIENTE'}"]`);
     if (radioEstado) radioEstado.checked = true;
+
+    const tipoVal = m.tipo || 'MUESTREO';
+    const radioTipo = document.querySelector(`input[name="form-tipo"][value="${tipoVal}"]`);
+    if (radioTipo) radioTipo.checked = true;
+    actualizarVisibilidadCliente(tipoVal);
 
     const selCliente = document.getElementById('form-cliente');
     selCliente.innerHTML = '<option value="">Seleccionar cliente…</option>'
@@ -216,25 +271,43 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    document.querySelectorAll('input[name="form-tipo"]').forEach(radio => {
+        radio.addEventListener('change', function () {
+            actualizarVisibilidadCliente(this.value);
+        });
+    });
+
+    document.getElementById('filtro-tipo')?.addEventListener('change', function () {
+        tipoFiltroActivo = this.value;
+        calendar.refetchEvents();
+    });
+
     document.getElementById('muestreoForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
 
+        const tipoVal = document.querySelector('input[name="form-tipo"]:checked')?.value || 'MUESTREO';
         const clienteId = document.getElementById('form-cliente').value;
-        if (!clienteId) { mostrarToast('Seleccioná un cliente', true); return; }
+        if (tipoVal === 'MUESTREO' && !clienteId) { mostrarToast('Seleccioná un cliente', 'danger'); return; }
+        if (tipoVal === 'VENCIMIENTO' && !document.getElementById('form-documentacion').value.trim()) {
+            mostrarToast('Ingresá la documentación', 'danger'); return;
+        }
 
         const fechaRaw = document.getElementById('form-fecha').value;
-        if (!fechaRaw) { mostrarToast('Ingresá la fecha y hora', true); return; }
+        if (!fechaRaw) { mostrarToast('Ingresá la fecha y hora', 'danger'); return; }
 
         const sucursalVal    = document.getElementById('form-sucursal').value;
         const responsableVal = document.getElementById('form-responsable').value;
 
         const to = {
-            clienteId:     Number(clienteId),
-            sucursalId:    sucursalVal    ? Number(sucursalVal)    : null,
+            tipo:          tipoVal,
+            clienteId:     tipoVal === 'MUESTREO' && clienteId ? Number(clienteId) : null,
+            sucursalId:    tipoVal === 'MUESTREO' && sucursalVal ? Number(sucursalVal) : null,
             fechaHora:     fechaRaw.length === 16 ? fechaRaw + ':00' : fechaRaw,
             responsableId: responsableVal ? Number(responsableVal) : null,
-            direccion:       document.getElementById('form-direccion').value || null,
+            direccion:       tipoVal !== 'VENCIMIENTO' ? (document.getElementById('form-direccion').value || null) : null,
             observaciones:   document.getElementById('form-obs').value || null,
+            documentacion:   tipoVal === 'VENCIMIENTO' ? (document.getElementById('form-documentacion').value.trim() || null) : null,
+            deQuien:         tipoVal === 'VENCIMIENTO' ? (document.getElementById('form-dequien').value.trim() || null) : null,
             estado:          document.querySelector('input[name="form-estado"]:checked')?.value || 'PENDIENTE'
         };
 
@@ -257,7 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cerrarModal('formModal');
             calendar.refetchEvents();
         } catch (err) {
-            mostrarToast(err.message || 'Error al guardar', true);
+            mostrarToast(err.message || 'Error al guardar', 'danger');
         }
     });
 });
@@ -276,7 +349,7 @@ async function eliminarMuestreo(id) {
         calendar.refetchEvents();
         mostrarToast('Muestreo eliminado');
     } catch {
-        mostrarToast('Error al eliminar', true);
+        mostrarToast('Error al eliminar', 'danger');
     }
 }
 
@@ -317,13 +390,5 @@ function labelEstado(e) {
     return { PENDIENTE: 'Pendiente', CONFIRMADO: 'Confirmado', REALIZADO: 'Realizado', CANCELADO: 'Cancelado' }[e] || e;
 }
 
-function abrirModal(id)  { bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show(); }
-function cerrarModal(id) { bootstrap.Modal.getInstance(document.getElementById(id))?.hide(); }
-
-function mostrarToast(msg, error = false) {
-    const toast = document.getElementById('agendaToast');
-    if (!toast) return;
-    toast.querySelector('.toast-body').textContent = msg;
-    toast.className = `toast align-items-center border-0 ${error ? 'bg-danger text-white' : 'bg-success text-white'}`;
-    bootstrap.Toast.getOrCreateInstance(toast, { delay: 3000 }).show();
-}
+function abrirModal(id)  { document.getElementById(id)?.classList.add('visible'); }
+function cerrarModal(id) { document.getElementById(id)?.classList.remove('visible'); }

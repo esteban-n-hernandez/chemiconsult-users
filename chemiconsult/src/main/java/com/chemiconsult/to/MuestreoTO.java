@@ -8,6 +8,7 @@ import lombok.Data;
 public class MuestreoTO {
 
     private Long id;
+    private String tipo;
     private Long clienteId;
     private String clienteNombre;
     private Long sucursalId;
@@ -17,5 +18,7 @@ public class MuestreoTO {
     private String responsableNombre;
     private String direccion;
     private String observaciones;
+    private String documentacion;
+    private String deQuien;
     private String estado;
 }

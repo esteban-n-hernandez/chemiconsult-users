@@ -32,15 +32,24 @@ public class ResolucionDestinoParametroDE {
     @EqualsAndHashCode.Exclude
     private MetodologiaDE metodologiaEstandar; // Metodología recomendada por la norma
 
+    @Column(name = "UNIDAD")
+    private String unidad;
+
     @Column(name = "TIPO_LIMITE", nullable = false)
     private String tipoLimite; // "MAX", "MIN", "RANGO", "TEXTO", "AUSENCIA", "NE" (no exigido)
 
     @Column(name = "VALOR_MIN")
-    private Double valorMinimo;
+    private String valorMinimo;
 
     @Column(name = "VALOR_MAX")
-    private Double valorMaximo;
+    private String valorMaximo;
 
     @Column(name = "LIMITE_TEXTO")
     private String limiteTexto; // "Ausencia", "Sin olores extraños", etc.
+
+    @Column(name = "ACTIVO")
+    private Boolean activo = true;
+
+    @Column(name = "TIPO_ANALISIS")
+    private String tipoAnalisis;
 }

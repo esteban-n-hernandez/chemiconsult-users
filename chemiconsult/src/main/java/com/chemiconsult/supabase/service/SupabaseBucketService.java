@@ -70,4 +70,15 @@ public class SupabaseBucketService {
                 .toBodilessEntity();
     }
 
+    public void eliminarArchivo(String bucket, String path) {
+        restClient.delete()
+                .uri("/object/{bucket}/{path}", bucket, path)
+                .header("Authorization", "Bearer " + serviceRoleKey)
+                .header("apikey", serviceRoleKey)
+                .retrieve()
+                .onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(),
+                        (request, response) -> { /* el objeto ya no existe en storage, se considera borrado */ })
+                .toBodilessEntity();
+    }
+
 }

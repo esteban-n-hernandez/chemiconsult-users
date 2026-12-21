@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usuarios - CHEMICONSULT</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="css/sidebar.css"/>
     <link rel="stylesheet" href="css/ui.css"/>
     <link rel="stylesheet" href="css/clientes/clientes.css">
@@ -31,7 +31,7 @@
         </div>
     </div>
     <div class="page-actions">
-        <button class="btn-nuevo-cliente" id="btnNuevoUsuario">
+        <button class="btn-verde" id="btnNuevoUsuario">
             <i class="bi bi-person-plus-fill"></i> Nuevo usuario
         </button>
     </div>
@@ -76,7 +76,16 @@
 
         <div class="panel-footer">
             <small id="infoPaginacion">Mostrando 0 usuarios</small>
-            <ul class="paginacion" id="paginacion"></ul>
+            <div id="paginacion" class="pag-controls"></div>
+            <div class="pag-page-size">
+                <label for="selectPageSize">Por página:</label>
+                <select id="selectPageSize">
+                    <option value="5" selected>5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
         </div>
     </div>
 

@@ -2,21 +2,27 @@ package com.chemiconsult.mapper;
 
 import com.chemiconsult.entity.*;
 import com.chemiconsult.enums.EstadoMuestraEnum;
+import com.chemiconsult.repository.ParametroMetodologiaRepository;
 import com.chemiconsult.to.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.List;
 
+@Component
 public class EstudiosMapper {
 
-    public static AnalisisDE createEstudio(EstudioTO estudio, ClienteDE cliente, MatrizDE matriz, ClienteSucursalDE sucursal) {
+    @Autowired
+    private ParametroMetodologiaRepository pmRepository;
+
+    public AnalisisDE createEstudio(EstudioTO estudio, ClienteDE cliente, MatrizDE matriz, ClienteSucursalDE sucursal) {
         AnalisisDE entity = new AnalisisDE();
         entity.setCliente(cliente);
         entity.setUser(cliente.getUser());
         entity.setMatriz(matriz);
         entity.setSucursal(sucursal);
         entity.setNumeroProtocolo(estudio.getNroProtocolo());
-        entity.setIdMuestra(estudio.getIdMuestra());
         entity.setPuntoMuestreo(estudio.getPuntoMuestreo());
         entity.setObservaciones(estudio.getObservaciones());
         entity.setEstado(EstadoMuestraEnum.PENDIENTE);
@@ -32,24 +38,23 @@ public class EstudiosMapper {
         return entity;
     }
 
-    public static EstudioTO mapEntityToEstudioTO(AnalisisDE entity) {
+    public EstudioTO mapEntityToEstudioTO(AnalisisDE entity) {
         return EstudioTO.builder()
                 .id(entity.getId())
                 .cliente(resolverNombreCliente(entity))
-                .archivoUrl(entity.getArchivoUrl())
                 .estado(entity.getEstado() != null ? entity.getEstado().name() : null)
                 .tipo(entity.getTipo())
                 .userId(entity.getUser() != null ? entity.getUser().getId() : null)
                 .userMail(entity.getUser() != null ? entity.getUser().getEmail() : null)
                 .nroProtocolo(entity.getNumeroProtocolo())
-                .idMuestra(entity.getIdMuestra())
                 .fechaIngreso(entity.getFechaIngreso() != null ? entity.getFechaIngreso().toString() : null)
                 .fechaEntrega(entity.getFechaEntrega() != null ? entity.getFechaEntrega().toString() : null)
                 .createdDate(entity.getCreatedDate() != null ? entity.getCreatedDate().toString() : null)
+                .tipoMuestraNombre(entity.getTipoMuestra() != null ? entity.getTipoMuestra().getNombre() : null)
                 .build();
     }
 
-    public static AnalisisDetalleTO mapEntityToDetalleTO(AnalisisDE entity) {
+    public AnalisisDetalleTO mapEntityToDetalleTO(AnalisisDE entity) {
         String clienteStr = resolverNombreCliente(entity);
 
         List<String> resoluciones = entity.getResolucionesAplicadas() == null
@@ -62,40 +67,51 @@ public class EstudiosMapper {
         List<ParametroResultadoTO> parametros = entity.getParametros() == null
                 ? List.of()
                 : entity.getParametros().stream()
-                .map(EstudiosMapper::mapParametroToResultadoTO)
+                .map(this::mapParametroToResultadoTO)
                 .toList();
 
         return AnalisisDetalleTO.builder()
                 .id(entity.getId())
                 .nroProtocolo(entity.getNumeroProtocolo())
-                .idMuestra(entity.getIdMuestra())
+                .tipoMuestraNombre(entity.getTipoMuestra() != null ? entity.getTipoMuestra().getNombre() : null)
                 .estado(entity.getEstado() != null ? entity.getEstado().name() : null)
                 .cliente(clienteStr)
+                .clienteId(entity.getCliente() != null ? entity.getCliente().getId() : null)
                 .userId(entity.getUser() != null ? entity.getUser().getId() : null)
                 .puntoMuestreo(entity.getPuntoMuestreo())
                 .fechaIngreso(entity.getFechaIngreso() != null ? entity.getFechaIngreso().toString() : null)
                 .fechaEntrega(entity.getFechaEntrega() != null ? entity.getFechaEntrega().toString() : null)
                 .observaciones(entity.getObservaciones())
-                .archivoUrl(entity.getArchivoUrl())
                 .matrizNombre(entity.getMatriz() != null ? entity.getMatriz().getNombre() : null)
+                .matrizId(entity.getMatriz() != null ? entity.getMatriz().getId() : null)
+                .tipoMuestraId(entity.getTipoMuestra() != null ? entity.getTipoMuestra().getId() : null)
                 .resolucionesAplicadas(resoluciones)
+                .resolucionDestinoIds(entity.getResolucionesAplicadas() == null ? List.of() :
+                        entity.getResolucionesAplicadas().stream()
+                                .map(ard -> ard.getResolucionDestino().getId())
+                                .toList())
                 .parametros(parametros)
+                .informeDesactualizado(entity.getArchivos() != null && entity.getArchivos().stream()
+                        .anyMatch(a -> a != null
+                                && "INFORME".equalsIgnoreCase(a.getTipo())
+                                && Boolean.TRUE.equals(a.getDesactualizado())))
                 .build();
     }
 
-    private static ParametroResultadoTO mapParametroToResultadoTO(AnalisisParametroDE ap) {
+    private ParametroResultadoTO mapParametroToResultadoTO(AnalisisParametroDE ap) {
         List<LimiteAplicableTO> limites = ap.getLimites() == null
                 ? List.of()
                 : ap.getLimites().stream().map(l -> {
             ResolucionDestinoDE destino = l.getLimiteOrigen().getDestino();
             String origenNombre = destino.getResolucion().getNombre() + " - " + destino.getNombre();
 
+            ResolucionDestinoParametroDE origen = l.getLimiteOrigen();
             return LimiteAplicableTO.builder()
                     .origenNombre(origenNombre)
-                    .tipoLimite(l.getLimiteOrigen().getTipoLimite())
-                    .limiteMin(l.getLimiteMin())
-                    .limiteMax(l.getLimiteMax())
-                    .limiteTexto(l.getLimiteTexto())
+                    .tipoLimite(origen.getTipoLimite())
+                    .limiteMin(l.getLimiteMin() != null ? l.getLimiteMin() : origen.getValorMinimo())
+                    .limiteMax(l.getLimiteMax() != null ? l.getLimiteMax() : origen.getValorMaximo())
+                    .limiteTexto(l.getLimiteTexto() != null ? l.getLimiteTexto() : origen.getLimiteTexto())
                     .cumple(l.getCumple())
                     .build();
         }).toList();
@@ -103,12 +119,57 @@ public class EstudiosMapper {
         return ParametroResultadoTO.builder()
                 .id(ap.getParametro().getId())
                 .nombre(ap.getParametro().getNombre())
-                .unidad(ap.getParametro().getUnidad())
+                .unidad(resolverUnidad(ap))
+                .tipoAnalisis(resolverTipoAnalisis(ap))
+                .metodologiaId(ap.getMetodologiaUsada() != null ? ap.getMetodologiaUsada().getId() : null)
                 .metodologiaNombre(ap.getMetodologiaUsada() != null ? ap.getMetodologiaUsada().getNombre() : null)
                 .valorResultado(ap.getValorResultado())
                 .observacion(ap.getObservacion())
                 .limites(limites)
                 .build();
+    }
+
+    /**
+     * Resuelve el grupo del parámetro para el informe:
+     * 1. tipoAnalisis en RESOL_DESTINO_PARAM (por resolución aplicada)
+     * 2. tipoAnalisis en PARAMETRO_METODOLOGIA (por metodología analítica)
+     * 3. Fallback: tipoAnalisis del parámetro
+     */
+    private String resolverTipoAnalisis(AnalisisParametroDE ap) {
+        if (ap.getParametro() == null) return null;
+
+        // 1. Desde los límites de la resolución aplicada
+        if (ap.getLimites() != null) {
+            String tipo = ap.getLimites().stream()
+                    .map(l -> l.getLimiteOrigen().getTipoAnalisis())
+                    .filter(t -> t != null && !t.isBlank())
+                    .findFirst().orElse(null);
+            if (tipo != null) return tipo;
+        }
+
+        // 2. Desde la asociación parámetro-metodología
+        if (ap.getMetodologiaUsada() != null) {
+            var pm = pmRepository.findByParametroIdAndMetodologiaId(
+                    ap.getParametro().getId(), ap.getMetodologiaUsada().getId());
+            if (pm.isPresent() && pm.get().getTipoAnalisis() != null
+                    && !pm.get().getTipoAnalisis().isBlank()) {
+                return pm.get().getTipoAnalisis();
+            }
+        }
+
+        // 3. Fallback: tipoAnalisis del parámetro
+        return ap.getParametro().getTipoAnalisis();
+    }
+
+    private static String resolverUnidad(AnalisisParametroDE ap) {
+        if (ap.getLimites() != null) {
+            String u = ap.getLimites().stream()
+                    .map(l -> l.getLimiteOrigen().getUnidad())
+                    .filter(s -> s != null && !s.isBlank())
+                    .findFirst().orElse(null);
+            if (u != null) return u;
+        }
+        return ap.getParametro() != null ? ap.getParametro().getUnidad() : null;
     }
 
     private static String resolverNombreCliente(AnalisisDE entity) {

@@ -1,5 +1,6 @@
 package com.chemiconsult.entity;
 
+import com.chemiconsult.enums.EstadoAnalisisParametroEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -41,10 +42,15 @@ public class AnalisisParametroDE {
 
     // Límites aplicables a este parámetro (uno por cada destino elegido en la muestra)
     @OneToMany(mappedBy = "analisisParametro", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 30)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<AnalisisParametroLimiteDE> limites;
 
     @Column(name = "OBSERVACION")
     private String observacion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ESTADO_ANALISIS")
+    private EstadoAnalisisParametroEnum estadoAnalisis = EstadoAnalisisParametroEnum.PENDIENTE;
 }

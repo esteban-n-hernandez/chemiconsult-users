@@ -6,10 +6,11 @@
     <title>Configuraciones Técnicas - CHEMICONSULT</title>
     <!-- Bootstrap CSS e Iconos (Manteniendo tus dependencias) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
     <link rel="stylesheet" href="css/sidebar.css"/>
     <link rel="stylesheet" href="css/panel/panel-tecnico.css">
     <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/tabla-muestras.css">
     <script src="js/auth.js" data-roles="ROLE_IT,ROLE_EMPLEADO" data-modulo="PANEL_TECNICO"></script>
 </head>
 <body>
@@ -45,6 +46,27 @@
         <button class="tab-btn-custom" onclick="cambiarPestaña('metodologias')">
             <i class="bi bi-journal-bookmark"></i> Metodologías Analíticas
         </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('tiposmuestra')">
+            <i class="bi bi-layers"></i> Tipos de Muestra
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('numeradores')">
+            <i class="bi bi-hash"></i> Numeradores
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('categoriasDoc')">
+            <i class="bi bi-tags"></i> Categ. Documentación
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('gruposInforme')">
+            <i class="bi bi-bookmark-check"></i> Grupos de Informe
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('equipos')">
+            <i class="bi bi-tools"></i> Equipos
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('precios')">
+            <i class="bi bi-cash-coin"></i> Precios de Servicios
+        </button>
+        <button class="tab-btn-custom" onclick="cambiarPestaña('plantillas')">
+            <i class="bi bi-journal-bookmark"></i> Plantillas
+        </button>
     </div>
 
     <!-- ==========================================
@@ -62,6 +84,12 @@
                             <label>Nombre de la Norma</label>
                             <input type="text" id="resNombre" class="form-control-custom"
                                    placeholder="Ej: CAA Art 982 - Agua" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Matriz Analítica</label>
+                            <select id="resMatriz" class="form-control-custom" required>
+                                <option value="">Seleccionar matriz...</option>
+                            </select>
                         </div>
                         <div class="form-group-custom">
                             <label>Organismo Emisor</label>
@@ -86,7 +114,7 @@
                         <input type="text" id="filtroResoluciones" class="tabla-filtro" placeholder="Buscar...">
                     </div>
                 </div>
-                <div class="panel-body-custom" style="padding:0;">
+                <div class="panel-body-custom panel-body-flush">
                     <table class="tabla-config">
                         <thead>
                         <tr>
@@ -120,10 +148,18 @@
                                    placeholder="Ej: pH, Turbidez, Arsénico" required>
                         </div>
                         <div class="form-group-custom">
-                            <label>Unidad de Medida</label>
-                            <input type="text" id="paramUnidad" class="form-control-custom"
-                                   placeholder="Ej: mg/L, U.N.T" required>
+                            <label>Tipo de análisis</label>
+                            <select id="paramTipo" class="form-control-custom">
+                                <option value="">Sin clasificar</option>
+                            </select>
                         </div>
+                        <div class="form-group-custom">
+                            <label>Analista responsable</label>
+                            <select id="paramAnalista" class="form-control-custom">
+                                <option value="">Sin asignar</option>
+                            </select>
+                        </div>
+                        <p class="params-hint">La unidad se define al asignar el parámetro a cada resolución, ya que varía según la matriz analítica.</p>
                         <button type="submit" class="btn-guardar-custom"><i class="bi bi-check-lg"></i> Guardar
                             Parámetro
                         </button>
@@ -137,12 +173,13 @@
                         <input type="text" id="filtroParametros" class="tabla-filtro" placeholder="Buscar...">
                     </div>
                 </div>
-                <div class="panel-body-custom" style="padding:0;">
+                <div class="panel-body-custom panel-body-flush">
                     <table class="tabla-config">
                         <thead>
                         <tr>
                             <th>Parámetro</th>
-                            <th>Unidad de Medida</th>
+                            <th>Tipo</th>
+                            <th>Analista</th>
                             <th>Acción</th>
                         </tr>
                         </thead>
@@ -188,11 +225,10 @@
                         <input type="text" id="filtroMetodologias" class="tabla-filtro" placeholder="Buscar...">
                     </div>
                 </div>
-                <div class="panel-body-custom" style="padding:0;">
+                <div class="panel-body-custom panel-body-flush">
                     <table class="tabla-config">
                         <thead>
                         <tr>
-                            <th>Nombre</th>
                             <th>Técnica / Método</th>
                             <th>Referencia</th>
                             <th>Acción</th>
@@ -205,18 +241,609 @@
             </div>
         </div>
     </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: TIPOS DE MUESTRA
+         ========================================== -->
+    <div id="tab-tiposmuestra" class="tab-content-panel">
+        <div class="main-row-config">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <h5><i class="bi bi-plus-circle text-success"></i> Nuevo Tipo de Muestra</h5>
+                </div>
+                <div class="panel-body-custom">
+                    <form id="formTipoMuestra">
+                        <div class="form-group-custom">
+                            <label>Nombre del tipo</label>
+                            <input type="text" id="tmNombre" class="form-control-custom"
+                                   placeholder="Ej: Barro, Comprimido, Suelo" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Matriz analítica</label>
+                            <select id="tmMatriz" class="form-control-custom" required>
+                                <option value="">Seleccionar matriz...</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-guardar-custom">
+                            <i class="bi bi-check-lg"></i> Guardar tipo
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-table text-primary"></i> Tipos registrados</h5>
+                        <input type="text" id="filtroTiposMuestra" class="tabla-filtro" placeholder="Buscar...">
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th>Tipo de muestra</th>
+                            <th>Matriz</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaTiposMuestraBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorTiposMuestra"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: NUMERADORES
+         ========================================== -->
+    <div id="tab-numeradores" class="tab-content-panel">
+        <div class="panel-custom" style="max-width:580px;">
+            <div class="panel-header-custom">
+                <h5><i class="bi bi-hash text-primary"></i> Numeradores del sistema</h5>
+            </div>
+            <div class="panel-body-custom">
+                <div class="numeradores-info">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <p>Los numeradores son contadores internos del sistema. Para dar de alta uno nuevo
+                    (ej: remitos, certificados) debe crearse el registro en la base de datos e implementar
+                    la lógica correspondiente en el código. Desde aquí solo se puede corregir el valor actual
+                    de los contadores existentes.</p>
+                </div>
+                <table class="tabla-config" style="margin-top:16px;">
+                    <thead>
+                        <tr>
+                            <th>Contador</th>
+                            <th>Último valor asignado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaNumeradoresBody">
+                        <tr><td colspan="2" class="text-center" style="padding:16px;color:#6c757d;">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: CATEGORÍAS DE DOCUMENTACIÓN
+         ========================================== -->
+    <div id="tab-gruposInforme" class="tab-content-panel">
+        <div class="main-row-config">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <h5><i class="bi bi-plus-circle text-success"></i> Nuevo grupo</h5>
+                </div>
+                <div class="panel-body-custom">
+                    <form id="formGrupoInforme">
+                        <div class="form-group-custom">
+                            <label>Nombre del grupo</label>
+                            <input type="text" id="grupoLabel" class="form-control-custom"
+                                   placeholder="Ej: Físico Químico" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Código interno</label>
+                            <input type="text" id="grupoCodigo" class="form-control-custom"
+                                   placeholder="Ej: FISICO_QUIMICO (opcional)">
+                            <small class="params-hint">Se genera automáticamente del nombre si se deja vacío.</small>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Orden de aparición</label>
+                            <input type="number" id="grupoOrden" class="form-control-custom" value="0" min="0">
+                        </div>
+                        <button type="submit" class="btn-guardar-custom">
+                            <i class="bi bi-check-lg"></i> Guardar grupo
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-table text-primary"></i> Grupos registrados</h5>
+                        <input type="text" id="filtroGruposInforme" class="tabla-filtro" placeholder="Buscar...">
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Código</th>
+                            <th>Orden</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaGruposInformeBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorGruposInforme"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: EQUIPOS
+         ========================================== -->
+    <div id="tab-equipos" class="tab-content-panel">
+        <div class="main-row-config">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <h5><i class="bi bi-plus-circle text-success"></i> Nuevo equipo / instrumento</h5>
+                </div>
+                <div class="panel-body-custom">
+                    <form id="formEquipo">
+                        <div class="form-group-custom">
+                            <label>Nombre <span class="required-mark">*</span></label>
+                            <input type="text" id="equipoNombre" class="form-control-custom"
+                                   placeholder="Ej: pHímetro, Conductímetro" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Marca</label>
+                            <input type="text" id="equipoMarca" class="form-control-custom"
+                                   placeholder="Ej: Hanna, Mettler Toledo">
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Modelo</label>
+                            <input type="text" id="equipoModelo" class="form-control-custom"
+                                   placeholder="Ej: HI9813-6">
+                        </div>
+                        <div class="form-group-custom">
+                            <label>N° de Serie</label>
+                            <input type="text" id="equipoNroSerie" class="form-control-custom"
+                                   placeholder="Ej: SN-20241234">
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Certificación / Calibración</label>
+                            <input type="text" id="equipoCertificacion" class="form-control-custom"
+                                   placeholder="Ej: CAL-2024-001">
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Vencimiento</label>
+                            <input type="date" id="equipoVencimiento" class="form-control-custom">
+                        </div>
+                        <button type="submit" class="btn-guardar-custom">
+                            <i class="bi bi-check-lg"></i> Guardar equipo
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-table text-primary"></i> Equipos registrados</h5>
+                        <input type="text" id="filtroEquipos" class="tabla-filtro" placeholder="Buscar...">
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Marca</th>
+                            <th>Modelo</th>
+                            <th>N° Serie</th>
+                            <th>Certificación</th>
+                            <th>Vencimiento</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaEquiposBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorEquipos"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: PRECIOS DE SERVICIOS
+         ========================================== -->
+    <div id="tab-precios" class="tab-content-panel">
+
+        <!-- Panel de ajuste -->
+        <div class="panel-custom" style="margin-bottom:16px;">
+            <div class="panel-header-custom">
+                <div class="panel-header-row">
+                    <h5><i class="bi bi-graph-up-arrow" style="color:var(--bs-warning,#ffc107)"></i> Ajuste de precios</h5>
+                    <span id="seleccionContador" class="params-hint" style="margin:0;font-size:12px;"></span>
+                </div>
+            </div>
+            <div class="panel-body-custom">
+                <div class="ajuste-grid">
+                    <span class="ajuste-label">Factor de ajuste</span>
+                    <input type="number" id="factorAjuste" class="form-control-custom"
+                           value="1.00" min="0.01" step="0.01" style="width:90px;">
+                    <span class="params-hint">Ej: <code>1.25</code> = +25% · Aplica al precio s/imp. y c/imp.</span>
+                    <button type="button" class="btn-guardar-custom ajuste-btn" onclick="aplicarFactorPrecios()">
+                        <i class="bi bi-arrow-repeat"></i> <span id="lblFactorBtn">Aplicar a todos</span>
+                    </button>
+
+                    <span class="ajuste-label">% Impuesto</span>
+                    <input type="number" id="porcentajeImpuesto" class="form-control-custom"
+                           value="21" min="0" max="999" step="0.01" style="width:90px;"
+                           oninput="recalcularFormImpuesto()">
+                    <span class="params-hint">Auto-calcula el precio c/imp. en el formulario de alta y en bulk</span>
+                    <button type="button" class="btn-guardar-custom ajuste-btn" onclick="recalcularImpuestoPrecios()">
+                        <i class="bi bi-calculator"></i> <span id="lblImpuestoBtn">Recalcular todos</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-row-config">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <h5><i class="bi bi-plus-circle text-success"></i> Nuevo servicio</h5>
+                </div>
+                <div class="panel-body-custom">
+                    <form id="formPrecio">
+                        <div class="form-group-custom">
+                            <label>Nombre del servicio <span class="required-mark">*</span></label>
+                            <input type="text" id="precioNombre" class="form-control-custom"
+                                   placeholder="Ej: Análisis fisicoquímico de agua" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Descripción</label>
+                            <textarea id="precioDescripcion" class="form-control-custom" rows="2"
+                                      placeholder="Opcional — detalle del servicio"></textarea>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Precio s/imp. (ARS) <span class="required-mark">*</span></label>
+                            <input type="number" id="precioPrecio" class="form-control-custom"
+                                   placeholder="Ej: 15000" min="0" step="0.01" required>
+                        </div>
+                        <div class="form-group-custom">
+                            <label>Precio c/imp. (ARS)</label>
+                            <input type="number" id="precioPrecioImpuesto" class="form-control-custom"
+                                   placeholder="Ej: 18150" min="0" step="0.01">
+                        </div>
+                        <button type="submit" class="btn-guardar-custom">
+                            <i class="bi bi-check-lg"></i> Guardar servicio
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-table text-primary"></i> Servicios y precios</h5>
+                        <input type="text" id="filtroPrecios" class="tabla-filtro" placeholder="Buscar...">
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th style="width:36px;text-align:center;">
+                                <input type="checkbox" id="checkAllPrecios" title="Seleccionar todos"
+                                       onchange="toggleSelectAllPrecios(this.checked)">
+                            </th>
+                            <th>Servicio</th>
+                            <th>Descripción</th>
+                            <th>Precio s/imp.</th>
+                            <th>Precio c/imp.</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaPreciosBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorPrecios"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PÁGINA / SECCIÓN: PLANTILLAS
+         ========================================== -->
+    <div id="tab-plantillas" class="tab-content-panel">
+        <div class="main-row-config" style="grid-template-columns:1fr;">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-journal-bookmark"></i> Plantillas configuradas</h5>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="filtroPlantillas" class="tabla-filtro" placeholder="Buscar...">
+                            <button type="button" class="btn-guardar-custom"
+                                    style="white-space:nowrap;margin-top:0;width:auto;padding:7px 14px;"
+                                    onclick="_abrirModalPlantillaForm()">
+                                <i class="bi bi-plus-lg"></i> Nueva plantilla
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Descripción</th>
+                            <th>Parámetros</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaPlantillasBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorPlantillas"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-categoriasDoc" class="tab-content-panel">
+        <div class="main-row-config">
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <h5><i class="bi bi-plus-circle text-success"></i> Nueva categoría</h5>
+                </div>
+                <div class="panel-body-custom">
+                    <form id="formCategoriaDoc">
+                        <div class="form-group-custom">
+                            <label>Nombre de la categoría</label>
+                            <input type="text" id="catDocNombre" class="form-control-custom"
+                                   placeholder="Ej: Cert. Calibración, Habilitación..." required>
+                        </div>
+                        <button type="submit" class="btn-guardar-custom">
+                            <i class="bi bi-check-lg"></i> Guardar categoría
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-custom">
+                <div class="panel-header-custom">
+                    <div class="panel-header-row">
+                        <h5><i class="bi bi-table text-primary"></i> Categorías registradas</h5>
+                        <input type="text" id="filtroCategoriasDoc" class="tabla-filtro" placeholder="Buscar...">
+                    </div>
+                </div>
+                <div class="panel-body-custom panel-body-flush">
+                    <table class="tabla-config">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaCategoriasDocBody"></tbody>
+                    </table>
+                    <div class="tabla-paginador" id="paginadorCategoriasDoc"></div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
     // Conmutador interactivo de pestañas usando tus selectores de filtros activos
+    let _plantillasTabIniciado = false;
     function cambiarPestaña(tabId) {
         document.querySelectorAll('.tab-content-panel').forEach(panel => panel.classList.remove('active'));
         document.querySelectorAll('.tab-btn-custom').forEach(btn => btn.classList.remove('active'));
 
         document.getElementById(`tab-${tabId}`).classList.add('active');
         event.currentTarget.classList.add('active');
+
+        if (tabId === 'plantillas' && !_plantillasTabIniciado) {
+            _plantillasTabIniciado = true;
+            cargarPlantillasTab();
+        }
     }
 </script>
+
+<!-- Modal: formulario de plantilla (alta y edición) -->
+<div class="params-overlay" id="plantillaFormOverlay" onclick="_cerrarModalPlantillaForm(event)">
+    <div class="params-modal params-modal-sm">
+        <div class="params-modal-header">
+            <h5 id="plantillaFormTitulo"><i class="bi bi-plus-circle"></i> Nueva plantilla</h5>
+            <button class="params-modal-close" onclick="document.getElementById('plantillaFormOverlay').classList.remove('visible')" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="params-modal-body params-modal-body-form">
+            <input type="hidden" id="plantillaEditId">
+            <div class="form-group-custom form-group-flush">
+                <label>Nombre <span class="required-mark">*</span></label>
+                <input type="text" id="plantillaNombre" class="form-control-custom"
+                       placeholder="Ej: Efluente industrial, Agua de red...">
+            </div>
+            <div class="form-group-custom form-group-flush">
+                <label>Descripción</label>
+                <input type="text" id="plantillaDescripcion" class="form-control-custom"
+                       placeholder="Opcional">
+            </div>
+            <div class="form-group-custom form-group-flush">
+                <label>Parámetros</label>
+                <button type="button" onclick="_abrirModalPlantillaParams()"
+                        style="display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border-radius:6px;border:1px solid var(--borde,#d1d5db);background:var(--bg-input,#fff);cursor:pointer;font-size:13px;color:var(--text,#111);text-align:left;">
+                    <i class="bi bi-list-check" style="color:var(--verde,#2e7d32);font-size:15px;"></i>
+                    <span id="plantillaParamContador">Sin parámetros seleccionados</span>
+                </button>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:4px;">
+                <button type="button" class="btn-cancelar-custom"
+                        onclick="document.getElementById('plantillaFormOverlay').classList.remove('visible')">
+                    Cancelar
+                </button>
+                <button type="button" class="btn-guardar-custom" id="btnGuardarPlantilla"
+                        style="width:auto;margin-top:0;">
+                    <i class="bi bi-check-lg"></i> Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: selección de parámetros para plantilla -->
+<div class="params-overlay" id="plantillaParamsOverlay" onclick="_cerrarModalPlantillaParams(event)">
+    <div class="params-modal" style="max-width:760px;width:95%;">
+        <div class="params-modal-header">
+            <h5><i class="bi bi-list-check"></i> Seleccionar parámetros</h5>
+            <button class="params-modal-close" onclick="document.getElementById('plantillaParamsOverlay').classList.remove('visible')" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="params-modal-body" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;">
+                <!-- Columna izquierda: todos los parámetros -->
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="font-size:12px;font-weight:600;color:var(--text-muted,#6b7280);text-transform:uppercase;letter-spacing:.04em;">
+                        Todos los parámetros
+                    </div>
+                    <input type="text" id="plantillaFiltroParam" class="form-control-custom"
+                           placeholder="Filtrar..." autocomplete="off" style="height:34px;">
+                    <div id="plantillaParamLista"
+                         style="height:360px;overflow-y:auto;border:1px solid var(--borde,#d1d5db);border-radius:6px;padding:4px;display:flex;flex-direction:column;gap:1px;">
+                    </div>
+                </div>
+                <!-- Columna derecha: seleccionados -->
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                        <div style="font-size:12px;font-weight:600;color:var(--text-muted,#6b7280);text-transform:uppercase;letter-spacing:.04em;">
+                            Seleccionados
+                        </div>
+                        <small id="plantillaParamContadorModal" style="font-size:12px;color:var(--verde,#2e7d32);font-weight:600;"></small>
+                    </div>
+                    <div id="plantillaSeleccionadosLista"
+                         style="height:400px;overflow-y:auto;border:1px solid var(--borde,#d1d5db);border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px;background:var(--bg-subtle,#f9fafb);">
+                        <p style="font-size:13px;color:var(--text-muted,#9ca3af);padding:8px;text-align:center;margin:auto 0;">
+                            Ningún parámetro seleccionado
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
+                <button type="button" class="btn-cancelar-custom"
+                        onclick="document.getElementById('plantillaParamsOverlay').classList.remove('visible')">
+                    Cancelar
+                </button>
+                <button type="button" class="btn-guardar-custom" onclick="_confirmarModalPlantillaParams()"
+                        style="width:auto;margin-top:0;">
+                    <i class="bi bi-check-lg"></i> Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: parámetros de resolución -->
+<div class="params-overlay" id="paramsOverlay" onclick="cerrarModalParams(event)">
+    <div class="params-modal">
+        <div class="params-modal-header">
+            <h5 id="paramsModalTitulo"></h5>
+            <button class="params-modal-close" onclick="document.getElementById('paramsOverlay').classList.remove('visible')" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="params-modal-body" id="paramsModalCuerpo"></div>
+    </div>
+</div>
+
+<!-- Modal: metodologías de un parámetro -->
+<div class="params-overlay" id="metodoOverlay" onclick="cerrarMetodoOverlay(event)">
+    <div class="params-modal" style="max-width:680px;">
+        <div class="params-modal-header">
+            <h5 id="metodoModalTitulo">Metodologías</h5>
+            <button class="params-modal-close" onclick="document.getElementById('metodoOverlay').classList.remove('visible')" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="params-modal-body">
+            <table class="tabla-config" id="metodoTabla">
+                <thead>
+                    <tr>
+                        <th>Metodología</th>
+                        <th>Matriz</th>
+                        <th>Grupo en informe</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="metodoTbody"></tbody>
+            </table>
+
+            <div class="destino-crear-form" style="margin-top:18px;gap:8px;flex-wrap:wrap;">
+                <div class="metodo-combo-wrap" style="flex:2;min-width:160px;">
+                    <input type="text" id="metodoSearchInput" class="form-control-custom" placeholder="Buscar metodología…" autocomplete="off" style="width:100%">
+                    <input type="hidden" id="metodoSelectMetod">
+                    <div class="metodo-combo-drop" id="metodoComboDrop"></div>
+                </div>
+                <select id="metodoSelectMatriz" class="form-control-custom" style="flex:1;min-width:130px;">
+                    <option value="">Cualquier matriz</option>
+                </select>
+                <select id="metodoSelectTipo" class="form-control-custom" style="flex:1;min-width:160px;">
+                    <option value="">— Grupo en informe —</option>
+                </select>
+                <button type="button" class="btn-guardar-custom" onclick="agregarMetodologia()" style="white-space:nowrap;">
+                    <i class="bi bi-plus-circle"></i> Agregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: editor de límite de parámetro -->
+<div class="params-overlay limite-overlay" id="limiteOverlay" onclick="cerrarLimiteOverlay(event)">
+    <div class="params-modal" style="max-width:420px;">
+        <div class="params-modal-header">
+            <h5 id="limiteModalTitulo">Límite</h5>
+            <button class="params-modal-close" onclick="document.getElementById('limiteOverlay').classList.remove('visible')" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="params-modal-body">
+            <input type="hidden" id="limiteDestinoId">
+            <input type="hidden" id="limiteParamId">
+            <div class="form-group-custom">
+                <label>Tipo de límite</label>
+                <select id="limiteTipo" class="form-control-custom" onchange="onTipoLimiteCambio()">
+                    <option value="NE">No exigido</option>
+                    <option value="NL">No legislado (—)</option>
+                    <option value="MAX">Máximo admitido (≤ valor)</option>
+                    <option value="MIN">Mínimo exigido (≥ valor)</option>
+                    <option value="RANGO">Rango (entre min y max)</option>
+                    <option value="AUSENCIA">Ausencia (no debe estar presente)</option>
+                    <option value="TEXTO">Texto libre</option>
+                </select>
+            </div>
+            <div class="form-group-custom" id="limiteGrupoMax" style="display:none;">
+                <label>Valor máximo</label>
+                <input type="text" inputmode="decimal" id="limiteMax" class="form-control-custom" placeholder="ej: 10.0">
+            </div>
+            <div class="form-group-custom" id="limiteGrupoMin" style="display:none;">
+                <label>Valor mínimo</label>
+                <input type="text" inputmode="decimal" id="limiteMin" class="form-control-custom" placeholder="ej: 0.5">
+            </div>
+            <div class="form-group-custom" id="limiteGrupoTexto" style="display:none;">
+                <label>Texto del límite</label>
+                <input type="text" id="limiteTextoInput" class="form-control-custom" placeholder="ej: Ausencia de sabores extraños">
+            </div>
+            <button type="button" class="btn-guardar-custom" onclick="guardarLimiteParam()">
+                <i class="bi bi-check-lg"></i> Guardar límite
+            </button>
+        </div>
+    </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/sidebar.js"></script>
