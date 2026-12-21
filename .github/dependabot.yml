@@ -2,7 +2,7 @@ version: 2
 updates:
   # Revisar dependencias de Maven (pom.xml)
   - package-ecosystem: "maven"
-    directory: "/" # Ubicación de tu pom.xml (cambiá esto si está en una subcarpeta)
+    directory: "/chemiconsult" # Ubicación de tu pom.xml (cambiá esto si está en una subcarpeta)
     schedule:
       interval: "weekly" # Opciones: "daily", "weekly", "monthly"
       day: "monday"
