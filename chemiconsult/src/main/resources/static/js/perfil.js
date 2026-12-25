@@ -1,8 +1,6 @@
 const API_URL = `${API_BASE}/api`;
 
 document.addEventListener("DOMContentLoaded", () => {
-    pintarFechaHoy();
-    pintarHeaderUsuario();
     cargarDatosCuenta();
     cargarDatosEmpresa();
     vincularEventos();
@@ -23,9 +21,12 @@ function pintarFechaHoy() {
 function pintarHeaderUsuario() {
     const nombre = localStorage.getItem("userName") || "Usuario";
     const rol = localStorage.getItem("userRole") || "";
-    document.getElementById("header-nombre").textContent = nombre;
-    document.getElementById("header-rol").textContent = formatearRol(rol);
-    document.getElementById("header-avatar").textContent = obtenerIniciales(nombre);
+    const elNombre = document.getElementById("header-nombre");
+    const elRol = document.getElementById("header-rol");
+    const elAvatar = document.getElementById("header-avatar");
+    if (elNombre) elNombre.textContent = nombre;
+    if (elRol) elRol.textContent = formatearRol(rol);
+    if (elAvatar) elAvatar.textContent = obtenerIniciales(nombre);
 }
 
 function formatearRol(rol) {

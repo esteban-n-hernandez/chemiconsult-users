@@ -46,7 +46,7 @@ document.getElementById("loginForm").addEventListener("submit", async function (
             } else if (esMobile()) {
                 window.location.href = "mobile.html";
             } else {
-                window.location.href = "dashboard-empleado.html";
+                window.location.href = "dashboard-empleado-v2.html";
             }
         } else {
             document.getElementById("error-message").style.display = "block";

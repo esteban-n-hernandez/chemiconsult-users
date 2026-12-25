@@ -4,33 +4,6 @@ if (!localStorage.getItem("token") || rol === "ROLE_CLIENTE") {
     window.location.href = "login.html";
 }
 
-// ── Datos del usuario ──
-const userEmail = localStorage.getItem("userEmail");
-const userName = localStorage.getItem("userName");
-const nombre = userName || userEmail || "Usuario";
-const iniciales = nombre
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .substring(0, 2)
-    .toUpperCase();
-
-// ── Header ──
-document.getElementById("header-nombre").textContent = nombre;
-document.getElementById("header-rol").textContent =
-    rol === "ROLE_IT" ? "IT" : "Empleado";
-document.getElementById("header-avatar").textContent = iniciales;
-
-// ── Fecha ──
-const hoy = new Date().toLocaleDateString("es-AR", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-});
-document.getElementById("fecha-hoy").textContent =
-    hoy.charAt(0).toUpperCase() + hoy.slice(1);
-
 
 // ── Filtro de tabla y paginación ──
 // Variables para paginar

@@ -26,7 +26,7 @@
         }
         .ts-dropdown { z-index: 10000; }
     </style>
-    <link rel="stylesheet" href="css/sidebar.css"/>
+    <link rel="stylesheet" href="css/sidebar-v2.css"/>
     <link rel="stylesheet" href="css/ui.css"/>
     <link rel="stylesheet" href="css/documentos/documentos.css"/>
     <link rel="stylesheet" href="css/modal.css"/>
@@ -38,19 +38,7 @@
 
 <div class="content">
 
-    <div class="page-header">
-        <div>
-            <h1>Documentación</h1>
-            <p id="fecha-hoy"></p>
-        </div>
-        <div class="header-user">
-            <div class="header-user-info">
-                <p class="header-user-name" id="header-nombre">—</p>
-                <p class="header-user-role" id="header-rol">—</p>
-            </div>
-            <div class="avatar-circle" id="header-avatar">--</div>
-        </div>
-    </div>
+    <div id="header-container" data-title="Documentacion"></div>
 
     <div class="page-actions">
         <button class="btn-verde" id="btnNuevoDoc">
@@ -272,5 +260,7 @@
 <script src="js/sidebar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script src="js/documentos.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/header.js"></script>
 </body>
 </html>

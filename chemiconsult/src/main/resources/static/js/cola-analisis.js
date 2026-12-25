@@ -23,7 +23,7 @@
     async function cargar() {
         mostrarSkeleton();
         try {
-            const res = await fetch('/api/mi-cola/global', { headers: FETCH_HDR() });
+            const res = await fetch(`${API_BASE}/api/mi-cola/global`, { headers: FETCH_HDR() });
             if (!res.ok) throw new Error(res.status);
             datosOriginales = await res.json();
             construirUserPills();
@@ -340,7 +340,7 @@
 
     async function cambiarEstado(id, nuevoEstado) {
         try {
-            const res = await fetch(`/api/mi-cola/${id}/estado`, {
+            const res = await fetch(`${API_BASE}/api/mi-cola/${id}/estado`, {
                 method: 'PATCH',
                 headers: FETCH_HDR(),
                 body: JSON.stringify({ estado: nuevoEstado }),
@@ -433,7 +433,7 @@
         $('mcModalConfirmar').classList.add('visible');
 
         try {
-            const detalleRes = await fetch(`/api/estudios/${modalAnalisisId}/detalle`, { headers: FETCH_HDR() });
+            const detalleRes = await fetch(`${API_BASE}/api/estudios/${modalAnalisisId}/detalle`, { headers: FETCH_HDR() });
             if (!detalleRes.ok) throw new Error(`Error ${detalleRes.status} al cargar el detalle`);
             const detalle = await detalleRes.json();
 
@@ -445,7 +445,7 @@
             renderModalLimites(paramDet?.limites || []);
 
             const matrizId = detalle.matrizId || '';
-            const metodUrl = `/api/parametros/${modalParametroId}/metodologias${matrizId ? `?matrizId=${matrizId}` : ''}`;
+            const metodUrl = `${API_BASE}/api/parametros/${modalParametroId}/metodologias${matrizId ? `?matrizId=${matrizId}` : ''}`;
             const metodRes = await fetch(metodUrl, { headers: FETCH_HDR() });
             if (metodRes.ok) {
                 const metodologias = await metodRes.json();
@@ -621,7 +621,7 @@
         btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Guardando…';
 
         try {
-            const res = await fetch(`/api/estudios/${modalAnalisisId}/resultados`, {
+            const res = await fetch(`${API_BASE}/api/estudios/${modalAnalisisId}/resultados`, {
                 method:  'PUT',
                 headers: FETCH_HDR(),
                 body:    JSON.stringify([{ parametroId: modalParametroId, valorResultado, observacion, metodologiaId }]),

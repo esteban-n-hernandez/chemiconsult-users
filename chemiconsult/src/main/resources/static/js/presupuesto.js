@@ -1,16 +1,5 @@
 "use strict";
 
-// ── Header ──
-const rol    = (localStorage.getItem("userRole") || "").toUpperCase();
-const nombre = localStorage.getItem("userName") || localStorage.getItem("userEmail") || "Usuario";
-const iniciales = nombre.split(" ").map(p => p[0]).join("").substring(0, 2).toUpperCase();
-document.getElementById("header-nombre").textContent = nombre;
-document.getElementById("header-rol").textContent    = rol === "ROLE_IT" ? "IT" : "Empleado";
-document.getElementById("header-avatar").textContent = iniciales;
-
-const hoy = new Date().toLocaleDateString("es-AR", { weekday:"long", year:"numeric", month:"long", day:"numeric" });
-document.getElementById("fecha-hoy").textContent = hoy.charAt(0).toUpperCase() + hoy.slice(1);
-
 // ── Fetch autenticado ──
 async function apiFetch(url, opts = {}) {
     const token = localStorage.getItem("token");
@@ -133,7 +122,7 @@ async function cargarPreviewNumero() {
     const input = document.getElementById("npInputNumero");
     input.placeholder = "cargando...";
     try {
-        const res  = await apiFetch("/api/numeradores/preview/NUMERO_PRESUPUESTO");
+        const res  = await apiFetch(`${API_BASE}/api/numeradores/preview/NUMERO_PRESUPUESTO`);
         const data = await res.json();
         input.placeholder = String(data.siguiente).padStart(7, "0");
     } catch {

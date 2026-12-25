@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Sidebar compartida — Chemiconsult
+   Sidebar compartida — Chemiconsult (Clásico Refinado)
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Work+Sans:wght@400;500;600&display=swap');
@@ -145,7 +145,7 @@ body {
     margin: 0;
     padding: 0;
     line-height: 1.5;
-    font-family: 'Work Sans', 'Segoe UI', system-ui, sans-serif;
+    font-family: var(--font-body);
     display: flex;
     height: 100vh;
     overflow: hidden;
@@ -155,74 +155,87 @@ body {
     color: var(--text-main);
 }
 
-.content {
+.content,
+.main-content {
     flex: 1;
-    padding: 2rem;
+    min-width: 0;
+    padding: 1.25rem 1.5rem 1.25rem;
     overflow-y: auto;
 }
 
-/* ── Sidebar ── */
-.sidebar {
+/* ── Sidebar (Clásico Refinado) — alineada al header (1.25rem) ── */
+.sidebar,
+.dash-v2 .sidebar {
     width: 232px;
-    background: #5EA504;
+    background: var(--verde) !important;
     border-radius: 18px;
     padding: 1.75rem 0.875rem;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    height: calc(100vh - 4rem);
-    margin: 2rem 0 2rem 1.5rem;
-    box-shadow: 0 8px 24px rgba(94, 165, 4, 0.25);
-    position: relative;
+    height: calc(100vh - 2.5rem);
+    margin: 1.25rem 0 1.25rem 1.25rem;
+    top: 1.25rem;
+    box-shadow: 0 10px 28px rgba(94, 165, 4, 0.28) !important;
+    position: sticky;
     overflow: hidden;
+    transition: width 0.22s ease, padding 0.22s ease;
+    z-index: 40;
 }
 
 /* Reflejo interior sutil en la parte superior */
-.sidebar::before {
+.sidebar::before,
+.dash-v2 .sidebar::before {
     content: "";
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 80px;
-    background: linear-gradient(to bottom, rgba(255,255,255,0.12), transparent);
+    height: 90px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), transparent);
     pointer-events: none;
     border-radius: 18px 18px 0 0;
 }
 
 /* ── Logo ── */
-.sidebar-logo {
+.sidebar-logo,
+.dash-v2 .sidebar .sidebar-logo {
     padding: 0 0.625rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.85rem;
     position: relative;
 }
 
-.sidebar-logo h2 {
-    font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+.sidebar-logo h2,
+.dash-v2 .sidebar .sidebar-logo h2 {
+    font-family: var(--font-display);
     font-size: 1rem;
     font-weight: 700;
     margin: 0;
-    letter-spacing: 0.5px;
-    color: #ffffff;
+    letter-spacing: 0.6px;
+    color: #ffffff !important;
     display: flex;
     align-items: center;
     gap: 8px;
     line-height: 1.3;
 }
 
-.sidebar-logo h2::before {
+.sidebar-logo h2::before,
+.dash-v2 .sidebar .sidebar-logo h2::before {
     content: "";
     width: 8px;
     height: 8px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
     flex-shrink: 0;
 }
 
-.sidebar-logo p {
-    font-family: 'Work Sans', 'Segoe UI', sans-serif;
+.sidebar-logo p,
+.dash-v2 .sidebar .sidebar-logo p {
+    font-family: var(--font-body);
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.7);
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.8) !important;
     margin: 4px 0 0 16px;
     padding: 0;
     text-transform: uppercase;
@@ -234,7 +247,7 @@ body {
 .sidebar-nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     flex: 1;
     overflow-y: auto;
     scrollbar-width: none;
@@ -242,49 +255,56 @@ body {
 .sidebar-nav::-webkit-scrollbar { display: none; }
 
 /* ── Links ── */
-.sidebar a {
-    font-family: 'Work Sans', 'Segoe UI', sans-serif;
-    color: rgba(255, 255, 255, 0.88);
+.sidebar a,
+.dash-v2 .sidebar a {
+    font-family: var(--font-body);
+    color: rgba(255, 255, 255, 0.94) !important;
     text-decoration: none;
-    padding: 0.6rem 0.75rem;
-    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+    border-radius: 11px;
     display: flex;
     align-items: center;
     gap: 10px;
     font-size: 13px;
     font-weight: 500;
     line-height: 1.5;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
     white-space: nowrap;
     overflow: hidden;
 }
 
-.sidebar a:hover {
-    background: rgba(0, 0, 0, 0.12);
-    color: #ffffff;
+.sidebar a:hover,
+.dash-v2 .sidebar a:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
 }
 
-.sidebar a.active {
-    background: #ffffff;
-    color: #5EA504;
-    font-weight: 600;
+.sidebar a.active,
+.dash-v2 .sidebar a.active {
+    background: #ffffff !important;
+    color: #3f7102 !important;
+    font-weight: 600 !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.10);
 }
 
-.sidebar a.active i {
-    color: #5EA504;
+.sidebar a.active i,
+.dash-v2 .sidebar a.active i {
+    color: var(--verde) !important;
 }
 
-.sidebar a i {
+.sidebar a i,
+.dash-v2 .sidebar a i {
     font-size: 16px;
-    color: rgba(255, 255, 255, 0.75);
-    transition: color 0.15s ease;
+    color: rgba(255, 255, 255, 0.85) !important;
+    transition: color 0.16s ease;
     flex-shrink: 0;
     width: 18px;
     text-align: center;
 }
 
-.sidebar a:hover i {
-    color: #ffffff;
+.sidebar a:hover i,
+.dash-v2 .sidebar a:hover i {
+    color: #ffffff !important;
 }
 
 /* ── Drag & drop reorder ── */
@@ -298,48 +318,54 @@ body {
     opacity: 0.4;
 }
 .sidebar a.sidebar-drag-over {
-    background: rgba(255, 255, 255, 0.18);
-    outline: 2px dashed rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.22) !important;
+    outline: 2px dashed rgba(255, 255, 255, 0.6);
     outline-offset: -2px;
 }
 
-/* ── Sección inferior (Perfil + Logout) ── */
+/* ── Sección inferior (Modo oscuro / Ocultar / Perfil / Logout) ── */
 .sidebar-bottom {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
 }
 
-.sidebar-divider {
+.sidebar-divider,
+.dash-v2 .sidebar .sidebar-divider {
     border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    border-top: 1px solid rgba(255, 255, 255, 0.28) !important;
     margin: 0.75rem 0.25rem;
 }
 
-/* Logout diferenciado */
-.sidebar-bottom a[href="#"] {
-    color: rgba(255, 255, 255, 0.6);
+/* Logout diferenciado pero legible */
+.sidebar-bottom a[href="#"],
+.dash-v2 .sidebar .sidebar-bottom a[href="#"] {
+    color: rgba(255, 255, 255, 0.78) !important;
 }
-.sidebar-bottom a[href="#"] i {
-    color: rgba(255, 255, 255, 0.5);
+.sidebar-bottom a[href="#"] i,
+.dash-v2 .sidebar .sidebar-bottom a[href="#"] i {
+    color: rgba(255, 255, 255, 0.7) !important;
 }
-.sidebar-bottom a[href="#"]:hover {
-    background: rgba(0, 0, 0, 0.15);
-    color: rgba(255, 255, 255, 0.9);
+.sidebar-bottom a[href="#"]:hover,
+.dash-v2 .sidebar .sidebar-bottom a[href="#"]:hover {
+    background: rgba(0, 0, 0, 0.16) !important;
+    color: #ffffff !important;
 }
-.sidebar-bottom a[href="#"]:hover i {
-    color: rgba(255, 255, 255, 0.9);
+.sidebar-bottom a[href="#"]:hover i,
+.dash-v2 .sidebar .sidebar-bottom a[href="#"]:hover i {
+    color: #ffffff !important;
 }
 
-/* ── Collapse button ── */
-.sidebar-collapse-btn {
-    font-family: 'Work Sans', 'Segoe UI', sans-serif;
-    color: rgba(255, 255, 255, 0.88);
+/* ── Collapse / Dark toggle buttons ── */
+.sidebar-collapse-btn,
+.dash-v2 .sidebar .sidebar-collapse-btn {
+    font-family: var(--font-body);
+    color: rgba(255, 255, 255, 0.94) !important;
     background: none;
     border: none;
     cursor: pointer;
-    padding: 0.6rem 0.75rem;
-    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+    border-radius: 11px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -348,27 +374,33 @@ body {
     line-height: 1.5;
     width: 100%;
     text-align: left;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.16s ease, color 0.16s ease;
 }
 
-.sidebar-collapse-btn:hover {
-    background: rgba(0, 0, 0, 0.12);
-    color: #ffffff;
+.sidebar-collapse-btn:hover,
+.dash-v2 .sidebar .sidebar-collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
 }
 
-.sidebar-collapse-btn i {
+.sidebar-collapse-btn i,
+.dash-v2 .sidebar .sidebar-collapse-btn i {
     font-size: 16px;
-    color: rgba(255, 255, 255, 0.75);
+    color: rgba(255, 255, 255, 0.85) !important;
     flex-shrink: 0;
     width: 18px;
     text-align: center;
-    transition: color 0.15s ease;
+    transition: color 0.16s ease;
 }
 
-.sidebar-collapse-btn:hover i { color: #ffffff; }
+.sidebar-collapse-btn:hover i,
+.dash-v2 .sidebar .sidebar-collapse-btn:hover i {
+    color: #ffffff !important;
+}
 
 /* ── Sidebar collapsed ── */
-.sidebar.collapsed {
+.sidebar.collapsed,
+.dash-v2 .sidebar.collapsed {
     width: 64px;
     padding: 1.75rem 0.5rem;
 }
@@ -396,7 +428,8 @@ body {
         overflow: auto;
     }
 
-    .sidebar {
+    .sidebar,
+    .dash-v2 .sidebar {
         width: 100%;
         height: auto;
         flex-direction: row;
@@ -404,9 +437,11 @@ body {
         margin: 0;
         padding: 0.6rem 1rem;
         justify-content: space-around;
+        position: static;
     }
 
-    .sidebar::before { display: none; }
+    .sidebar::before,
+    .dash-v2 .sidebar::before { display: none; }
     .sidebar-logo,
     .sidebar-divider,
     .sidebar-bottom { display: none; }
@@ -430,10 +465,11 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.75rem;
+    margin-top: 0;
+    margin-bottom: 0;
     background: var(--bg-surface);
     border-radius: 18px;
-    border-left: 4px solid #5EA504;
+    border-left: 4px solid var(--verde);
     padding: 1.1rem 1.5rem;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
@@ -487,4 +523,35 @@ body {
     font-weight: 600;
     font-size: 13px;
     flex-shrink: 0;
+}
+
+/* ── Unificación global del header y contenedor en TODOS los módulos ── */
+.content,
+.main-content {
+    padding: 1.25rem 1.5rem 1.25rem !important;
+}
+
+.page-header {
+    margin-top: 0 !important;
+    margin-bottom: 1.25rem !important;
+    padding: 1rem 1.5rem !important;
+    border-radius: 16px !important;
+    border-left: 4px solid var(--verde) !important;
+    background: var(--bg-surface) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.045) !important;
+    min-height: 76px;
+}
+
+.page-header h1 {
+    font-family: var(--font-display) !important;
+    font-size: 1.55rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+}
+
+.page-header p {
+    font-family: var(--font-body) !important;
+    font-size: 12.5px !important;
+    margin: 2px 0 0 !important;
 }
