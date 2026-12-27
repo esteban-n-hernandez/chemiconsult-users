@@ -41,7 +41,7 @@ jobs:
       # Configura Java y compila tu proyecto Maven dentro de /chemiconsult
       - name: Set up JDK 17
         if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21' # Cambiá a '21' u '11' si tu pom.xml usa otra versión
           distribution: 'temurin'
