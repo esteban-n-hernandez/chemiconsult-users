@@ -27,7 +27,8 @@ async function doTokenRefresh() {
     if (!token) return;
 
     try {
-        const res = await fetch('/api/auth/refresh', {
+        const base = typeof API_BASE !== 'undefined' ? API_BASE : '';
+        const res = await fetch(`${base}/api/auth/refresh`, {
             method: 'POST',
             headers: { 'Authorization': 'Bearer ' + token }
         });

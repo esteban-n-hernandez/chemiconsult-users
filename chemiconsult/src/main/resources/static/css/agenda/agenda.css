@@ -7,8 +7,10 @@ body {
 
 .container-fluid {
     flex: 1;
-    padding: 2rem !important;
+    min-width: 0;
+    padding: 1.25rem 1.5rem 1.25rem !important;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     height: 100vh;
 }
 

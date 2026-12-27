@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const pathname = window.location.pathname;
-    const paginaActual = pathname.substring(pathname.lastIndexOf("/") + 1) || "dashboard-empleado.html";
+    const paginaActual = pathname.substring(pathname.lastIndexOf("/") + 1) || "dashboard-empleado-v2.html";
     const rol = (localStorage.getItem("userRole") || "").toUpperCase();
     const esCliente = rol === "ROLE_CLIENTE";
     const esIT = rol === "ROLE_IT";
@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
         .join('');
 
     const linksEmpleado = `
-        ${puedeVer('DASHBOARD') ? link('dashboard-empleado.html', 'bi-speedometer2', 'Dashboard') : ''}
+        ${puedeVer('DASHBOARD') ? link('dashboard-empleado-v2.html', 'bi-speedometer2', 'Dashboard') : ''}
         ${orderedLinksHtml}
     `;
 

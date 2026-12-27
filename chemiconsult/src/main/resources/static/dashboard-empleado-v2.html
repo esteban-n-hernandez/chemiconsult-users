@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — CHEMICONSULT</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Work+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="css/dashboard/dashboard-empleados-v2.css">
+    <link rel="stylesheet" href="css/sidebar-v2.css"/>
+    <link rel="stylesheet" href="css/ui.css">
+    <link rel="stylesheet" href="css/tabla-muestras.css"/>
+    <link rel="stylesheet" href="css/modal.css">
+    <script src="js/auth.js" data-roles="ROLE_IT,ROLE_EMPLEADO" data-modulo="DASHBOARD"></script>
+</head>
+<body>
+
+<!-- ── Sidebar Flotante ("Clásico Refinado") ── -->
+<!-- SIDEBAR -->
+<div id="sidebar-container"></div>
+
+<!-- ── Contenido Principal ── -->
+<main class="main-content">
+
+    <!-- Header -->
+    <header class="page-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p id="fecha-hoy">—</p>
+        </div>
+        <div class="header-user">
+            <div class="header-user-info">
+                <p class="header-user-name" id="header-nombre">Usuario</p>
+                <p class="header-user-role" id="header-rol">Empleado</p>
+            </div>
+            <div class="avatar-circle" id="header-avatar">U</div>
+        </div>
+    </header>
+
+    <!-- 4 Tarjetas KPI -->
+    <section class="kpi-grid">
+        <!-- Muestras -->
+        <div class="kpi-card kpi-muestras">
+            <div class="kpi-head">
+                <div class="kpi-title-wrap">
+                    <span class="kpi-icon"><i class="bi bi-droplet-fill"></i></span>
+                    Muestras
+                </div>
+                <div class="kpi-actions">
+                    <button type="button" class="btn-mini" id="btnAccionNuevaMuestra">+ Nueva</button>
+                    <button type="button" class="btn-mini"
+                            onclick="filtrarTabla('todos', document.querySelector('.pill[data-filter=todos]'))">Ver
+                        todas →
+                    </button>
+                </div>
+            </div>
+            <div class="kpi-stats">
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'muestras-activas', this, 'popover-muestras')"
+                     title="Ver muestras activas">
+                    <span class="kpi-num c-dark" id="hub-activas">0</span>
+                    <span class="kpi-label">Activas <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'muestras-demoradas', this, 'popover-muestras')"
+                     title="Ver muestras demoradas">
+                    <span class="kpi-num c-red" id="hub-demoradas">0</span>
+                    <span class="kpi-label">Demoradas <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'muestras-sin-informe', this, 'popover-muestras')"
+                     title="Ver completas sin informe">
+                    <span class="kpi-num c-gray" id="hub-sin-informe">0</span>
+                    <span class="kpi-label">Sin informe <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+            </div>
+            <div class="kpi-popover" id="popover-muestras" onclick="event.stopPropagation()"></div>
+        </div>
+
+        <!-- Agenda -->
+        <div class="kpi-card kpi-agenda">
+            <div class="kpi-head">
+                <div class="kpi-title-wrap">
+                    <span class="kpi-icon"><i class="bi bi-calendar2-event"></i></span>
+                    Agenda
+                </div>
+                <div class="kpi-actions">
+                    <a class="btn-mini" href="agenda.html" style="text-decoration:none;">Ver agenda →</a>
+                </div>
+            </div>
+            <div class="kpi-stats">
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'agenda-semana', this, 'popover-agenda')"
+                     title="Ver eventos de esta semana">
+                    <span class="kpi-num c-amber" id="hub-muestreos-semana">0</span>
+                    <span class="kpi-label">Esta semana <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable" onclick="toggleKpiPopover(event, 'agenda-hoy', this, 'popover-agenda')"
+                     title="Ver eventos de hoy">
+                    <span class="kpi-num c-green" id="hub-muestreos-hoy">0</span>
+                    <span class="kpi-label">Hoy <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'agenda-pendientes', this, 'popover-agenda')"
+                     title="Ver eventos pendientes">
+                    <span class="kpi-num c-dark" id="hub-muestreos-total">0</span>
+                    <span class="kpi-label">Pendientes <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+            </div>
+            <div class="kpi-popover" id="popover-agenda" onclick="event.stopPropagation()"></div>
+        </div>
+
+        <!-- Stock -->
+        <div class="kpi-card kpi-stock">
+            <div class="kpi-head">
+                <div class="kpi-title-wrap">
+                    <span class="kpi-icon"><i class="bi bi-box-seam"></i></span>
+                    Stock
+                </div>
+                <div class="kpi-actions">
+                    <button type="button" class="btn-mini" id="btnAccionAltaStock">+ Alta</button>
+                    <a class="btn-mini" href="stock.html" style="text-decoration:none;">Ver stock →</a>
+                </div>
+            </div>
+            <div class="kpi-stats">
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'stock-critico', this, 'popover-stock')"
+                     title="Ver insumos críticos">
+                    <span class="kpi-num c-red" id="hub-stock-critico">0</span>
+                    <span class="kpi-label">Crítico <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable" onclick="toggleKpiPopover(event, 'stock-bajo', this, 'popover-stock')"
+                     title="Ver insumos con stock bajo">
+                    <span class="kpi-num c-amber" id="hub-stock-bajo">0</span>
+                    <span class="kpi-label">Stock bajo <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable" onclick="toggleKpiPopover(event, 'stock-ok', this, 'popover-stock')"
+                     title="Ver insumos OK">
+                    <span class="kpi-num c-green" id="hub-stock-ok">0</span>
+                    <span class="kpi-label">OK <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+            </div>
+            <div class="kpi-popover" id="popover-stock" onclick="event.stopPropagation()"></div>
+        </div>
+
+        <!-- Tareas -->
+        <div class="kpi-card kpi-tareas">
+            <div class="kpi-head">
+                <div class="kpi-title-wrap">
+                    <span class="kpi-icon"><i class="bi bi-list-check"></i></span>
+                    Tareas
+                </div>
+                <div class="kpi-actions">
+                    <button type="button" class="btn-mini" id="btnAccionAltaTarea">+ Nueva</button>
+                    <a class="btn-mini" href="task.html" style="text-decoration:none;">Ver tareas →</a>
+                </div>
+            </div>
+            <div class="kpi-stats">
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'tareas-progreso', this, 'popover-tareas')"
+                     title="Ver tareas en progreso">
+                    <span class="kpi-num c-blue" id="hub-tareas-progreso">0</span>
+                    <span class="kpi-label">En progreso <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable" onclick="toggleKpiPopover(event, 'tareas-todo', this, 'popover-tareas')"
+                     title="Ver tareas pendientes">
+                    <span class="kpi-num c-amber" id="hub-tareas-todo">0</span>
+                    <span class="kpi-label">Pendientes <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+                <div class="kpi-stat clickable"
+                     onclick="toggleKpiPopover(event, 'tareas-revision', this, 'popover-tareas')"
+                     title="Ver tareas en revisión">
+                    <span class="kpi-num c-dark" id="hub-tareas-revision">0</span>
+                    <span class="kpi-label">En revisión <i class="bi bi-chevron-down" style="font-size:9px"></i></span>
+                </div>
+            </div>
+            <div class="kpi-popover" id="popover-tareas" onclick="event.stopPropagation()"></div>
+        </div>
+    </section>
+
+    <!-- Mi Cola de Análisis (visible solo para ROLE_EMPLEADO) -->
+    <section class="cola-dash-panel" id="colaDashPanel" style="display:none;">
+        <div class="cola-dash-head">
+            <div class="cola-dash-title">
+                <i class="bi bi-clipboard2-pulse" style="color:var(--verde);"></i>
+                Mi cola de análisis
+                <span class="cola-dash-badge" id="colaDashBadge">0 pendientes</span>
+            </div>
+            <div class="cola-dash-actions">
+                <button type="button" class="cola-dash-btn" id="colaDashRefresh"><i class="bi bi-arrow-clockwise"></i>
+                    Actualizar
+                </button>
+                <button type="button" class="cola-dash-btn" id="colaDashToggle">
+                    <i class="bi bi-chevron-up"></i>
+                    <span id="colaDashToggleLabel">Ocultar</span>
+                </button>
+            </div>
+        </div>
+        <div class="cola-dash-body" id="colaDashBody">
+            <div class="cola-dash-grid" id="colaDashGrid"></div>
+            <div class="cola-dash-empty" id="colaDashEmpty" style="display:none;"></div>
+        </div>
+    </section>
+
+    <!-- Grid inferior: Tabla + Widget Muestras -->
+    <section class="bottom-grid">
+        <!-- Cola de trabajo -->
+        <div class="panel-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem;">
+                <h2 class="panel-title" style="margin:0;">
+                    <i class="bi bi-list-ul"></i>
+                    Muestras activas
+                </h2>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" class="btn-mini" id="btnToggleKpis" onclick="togglePanelDash('kpis')"
+                            title="Mostrar/ocultar KPIs">
+                        <i class="bi bi-grid-1x2"></i> KPIs
+                    </button>
+                    <button type="button" class="btn-mini" id="btnToggleGrafico" onclick="togglePanelDash('grafico')"
+                            title="Mostrar/ocultar Muestras por mes">
+                        <i class="bi bi-pie-chart"></i> Gráfico
+                    </button>
+                </div>
+            </div>
+
+            <!-- Toolbar de filtros y buscador -->
+            <div class="toolbar">
+                <div class="filter-pills" id="filterPills">
+                    <button type="button" class="pill active" data-filter="todos" onclick="filtrarTabla('todos', this)">
+                        Todas <span class="pill-count" id="cnt-todas">0</span>
+                    </button>
+                    <button type="button" class="pill" data-filter="PENDIENTE"
+                            onclick="filtrarTabla('PENDIENTE', this)">
+                        Pendientes <span class="pill-count" id="cnt-pendientes">0</span>
+                    </button>
+                    <button type="button" class="pill" data-filter="EN_PROCESO"
+                            onclick="filtrarTabla('EN_PROCESO', this)">
+                        En proceso <span class="pill-count" id="cnt-en-proceso">0</span>
+                    </button>
+                    <button type="button" class="pill" data-filter="COMPLETO_SIN_INFORME"
+                            onclick="filtrarTabla('COMPLETO_SIN_INFORME', this)">
+                        <span class="pill-dot" style="background:#f59e0b"></span>
+                        Completo sin informe <span class="pill-count" id="cnt-sin-informe">0</span>
+                    </button>
+                    <button type="button" class="pill" data-filter="DEMORADA" onclick="filtrarTabla('DEMORADA', this)">
+                        <span class="pill-dot" style="background:#dc2626"></span>
+                        Demoradas <span class="pill-count" id="cnt-demoradas">0</span>
+                    </button>
+                    <button type="button" class="pill" data-filter="CANCELADO"
+                            onclick="filtrarTabla('CANCELADO', this)">
+                        Canceladas <span class="pill-count" id="cnt-canceladas">0</span>
+                    </button>
+                </div>
+
+                <div class="search-wrap">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="search-input" id="searchInput"
+                           placeholder="Buscar protocolo o cliente...">
+                </div>
+            </div>
+
+            <!-- Tabla de muestras -->
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Protocolo</th>
+                        <th>Cliente</th>
+                        <th>Tipo de muestra</th>
+                        <th>Estado</th>
+                        <th>Fecha alta</th>
+                        <th>Fecha límite</th>
+                        <th>Acciones</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tablaMuestrasBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Footer / Paginación -->
+            <div class="table-footer">
+                <span id="pagInfoEmpleado">Mostrando 0 de 0</span>
+                <div class="pagination-controls">
+                    <select class="rows-select" id="selectPorPaginaEmpleado" aria-label="Filas por página">
+                        <option value="5">5 / pág</option>
+                        <option value="10" selected>10 / pág</option>
+                        <option value="20">20 / pág</option>
+                    </select>
+                    <div id="pagControlsEmpleado" style="display:flex; gap:4px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Widget lateral derecho: Muestras por mes -->
+        <aside class="panel-card">
+            <h2 class="panel-title">
+                <i class="bi bi-pie-chart-fill"></i>
+                Muestras por mes
+            </h2>
+            <div class="month-nav">
+                <button type="button" class="month-btn" id="btnGraficoAnterior" title="Mes anterior">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <span class="month-label" id="graficoMesLabel">—</span>
+                <button type="button" class="month-btn" id="btnGraficoSiguiente" title="Mes siguiente">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+            <div class="donut-widget-body" id="donutWidgetBody"></div>
+        </aside>
+    </section>
+</main>
+
+<!-- Menú flotante contextual de filas -->
+<div class="floating-menu" id="floatingMenu" onclick="event.stopPropagation()">
+    <button type="button" data-menu-action="detalle"><i class="bi bi-eye"></i> Ver detalle</button>
+    <button type="button" data-menu-action="archivos"><i class="bi bi-paperclip"></i> Archivos</button>
+    <button type="button" data-menu-action="cancelar" style="color:#dc3545;"><i class="bi bi-x-circle"
+                                                                                style="color:#dc3545;"></i> Cancelar
+        muestra
+    </button>
+</div>
+
+<!-- Tooltip para el gráfico de dona -->
+<div class="donut-tooltip" id="donutTooltip"></div>
+
+<!-- Modal Detalle de muestra (Hero + Chips + Opción B) -->
+<div class="modal-backdrop" id="modalDetalle">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <div class="modal-head-left">
+                <span class="modal-head-icon"><i class="bi bi-eye"></i></span>
+                <h3>Detalle de muestra</h3>
+                <span id="detalleEstadoBadge" style="display:inline-flex; gap:4px; align-items:center;"></span>
+            </div>
+            <button type="button" class="modal-close" id="modalDetalleClose" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+            <!-- Hero de Cliente + Protocolo -->
+            <div class="detail-hero">
+                <h4 class="detail-client" id="detalleCliente">—</h4>
+                <span class="detail-proto" id="detalleProtocolo">—</span>
+            </div>
+
+            <!-- Metadata en chips -->
+            <div class="detail-meta-chips">
+                <span class="detail-chip info"><i class="bi bi-droplet-fill"></i> <span
+                        id="detalleMatriz">—</span></span>
+                <span class="detail-chip"><i class="bi bi-moisture"></i> <span id="detalleTipoMuestra">—</span></span>
+                <span class="detail-chip"><i class="bi bi-geo-alt-fill"></i> <span id="detallePunto">—</span></span>
+            </div>
+
+            <!-- Tira compacta de fechas -->
+            <div class="detail-dates-bar">
+                <div class="detail-dates-left">
+                    <i class="bi bi-calendar3"></i>
+                    <span>Ingreso: <strong id="detalleFechaIngreso">—</strong></span>
+                    <i class="bi bi-arrow-right"></i>
+                    <span>Entrega: <strong id="detalleFechaEntrega">—</strong></span>
+                </div>
+            </div>
+
+            <hr class="detail-divider">
+
+            <!-- Resoluciones aplicadas -->
+            <div id="detalleResolucionesSection" style="display:none;">
+                <div class="detail-section-label">Resoluciones aplicadas</div>
+                <div id="detalleResoluciones" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+
+            <!-- Observaciones -->
+            <div>
+                <div class="detail-section-label">Observaciones</div>
+                <div class="detail-obs-box" id="detalleObservaciones">Sin observaciones</div>
+            </div>
+
+            <!-- Parámetros a analizar (Opción B) -->
+            <div>
+                <div class="detail-params-header">
+                    <div class="detail-section-label" style="margin:0;">
+                        Parámetros a analizar
+                        <span class="pill-count" id="detalleParamsCount">0</span>
+                    </div>
+                    <span class="detail-params-progress" id="detalleParamsProgreso">0 / 0 cargados</span>
+                </div>
+
+                <div class="detail-toolbar">
+                    <div class="detail-search">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="detalleParamBuscar" placeholder="Filtrar parámetro...">
+                    </div>
+                    <div class="detail-seg">
+                        <button type="button" class="detalle-filter-btn active" data-filter="todos">Todos</button>
+                        <button type="button" class="detalle-filter-btn" data-filter="cargado">Cargados</button>
+                        <button type="button" class="detalle-filter-btn" data-filter="pendiente">Pendientes</button>
+                    </div>
+                </div>
+
+                <div class="detail-chips-wrap" id="detalleParametros"></div>
+                <div class="detail-toggle-wrap" id="detailToggleWrap"></div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <div id="detalleFooterAcciones" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            <button type="button" class="btn-action btn-completar" id="btnDetalleClose">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmar Completo -->
+<div class="modal-backdrop" id="modalConfirmarCompleto">
+    <div class="modal-box" style="max-width:440px;" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3>Confirmar análisis completado</h3>
+            <button type="button" class="modal-close" id="modalConfirmarCompletoClose">&times;</button>
+        </div>
+        <div class="modal-body" id="modalConfirmarCompletoMsg"></div>
+        <div class="modal-foot">
+            <button type="button" class="btn-action btn-completar" id="btnConfirmarCompletoVolver">Cancelar</button>
+            <button type="button" class="btn-action btn-informe" id="btnConfirmarCompletoOk">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Cancelar Muestra -->
+<div class="modal-backdrop" id="modalCancelarMuestra">
+    <div class="modal-box" style="max-width:440px;" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3>Cancelar muestra</h3>
+            <button type="button" class="modal-close" id="modalCancelarClose">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p id="modalCancelarMsg" style="margin:0;"></p>
+            <textarea id="inputMotivoCancelacionM" rows="3" placeholder="Motivo de cancelación (opcional)..."
+                      style="width:100%; border-radius:8px; border:1px solid var(--borde); padding:8px; font-family:inherit; background:var(--bg-subtle); color:var(--text-main);"></textarea>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn-action btn-completar" id="btnCancelarCancelar">Volver</button>
+            <button type="button" class="btn-eliminar-confirm" id="btnConfirmarCancelar"><i class="bi bi-x-circle"></i>
+                Confirmar cancelación
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Archivos de Muestra -->
+<div class="modal-backdrop" id="modalAltaInforme">
+    <div class="modal-box" style="max-width:520px;" onclick="event.stopPropagation()">
+        <div class="modal-head">
+            <h3 id="altaInformeTitulo">Archivos</h3>
+            <button type="button" class="modal-close" id="altaInformeClose">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="listaArchivos" style="display:flex; flex-direction:column; gap:6px;"></div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-top:6px; border-top:1px solid var(--borde-soft);">
+                <input type="file" id="inputAltaInformePdf" accept="application/pdf" style="flex:1; font-size:12.5px;">
+                <button type="button" class="btn-action btn-informe" id="btnUploadAltaInforme"><i
+                        class="bi bi-upload me-1"></i> Subir archivo
+                </button>
+            </div>
+            <div id="altaInformeError" style="display:none; color:#dc2626; font-size:12px;"></div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn-action btn-completar" id="altaInformeCancelar">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast de notificaciones -->
+<div class="toast" id="toastConfirm"><span id="toastMsg"></span></div>
+<script src="js/config.js"></script>
+<script src="js/dashboard-empleados-v2.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/sidebar.js"></script>
+</body>
+</html>

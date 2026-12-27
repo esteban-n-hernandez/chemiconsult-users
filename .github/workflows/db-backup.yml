@@ -1,0 +1,33 @@
+name: Database Backup
+
+on:
+  schedule:
+    # Corre todos los días a las 03:00 AM ART (06:00 UTC)
+    - cron: '0 6 * * *'
+  workflow_dispatch: # Permite correrlo a mano desde la pestaña Actions
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Ejecutar pg_dump y comprimir
+        env:
+          DB_URL: ${{ secrets.DB_CONNECTION_STRING }}
+        run: |
+          DATE=$(date +%Y-%m-%d_%H-%M)
+          FILE="chemiconsult_backup_${DATE}.sql.gz"
+          pg_dump "$DB_URL" --no-owner --no-acl | gzip > "$FILE"
+          echo "BACKUP_FILE=$FILE" >> $GITHUB_ENV
+
+      - name: Subir backup como Artifact (retención 30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30

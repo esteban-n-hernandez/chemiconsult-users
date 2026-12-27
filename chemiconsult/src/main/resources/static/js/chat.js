@@ -1,8 +1,9 @@
 (function () {
     'use strict';
 
-    const API = '/api/mensajes';
-    const API_GRUPO = '/api/mensajes/grupo';
+    const BASE = typeof API_BASE !== 'undefined' ? API_BASE : '';
+    const API = `${BASE}/api/mensajes`;
+    const API_GRUPO = `${BASE}/api/mensajes/grupo`;
     const POLL_INTERVAL = 15000;
     const HORARIO = { inicio: 9, fin: 17 }; // lunes a viernes
 
@@ -488,7 +489,7 @@
         mostrarVista('nueva');
         document.getElementById('chatBuscar').value = '';
         if (todosEmpleados.length === 0) {
-            const r = await fetch('/api/users/asignables', { headers: headers() });
+            const r = await fetch(`${BASE}/api/users/asignables`, { headers: headers() });
             if (r.ok) todosEmpleados = await r.json();
         }
         renderizarEmpleados(todosEmpleados);

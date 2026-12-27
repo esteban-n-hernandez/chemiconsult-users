@@ -29,17 +29,8 @@ const userId  = payload.userID;
 const userEmail = localStorage.getItem("userEmail");
 const userName  = localStorage.getItem("userName");
 const nombre    = userName || userEmail || "Cliente";
-const iniciales = nombre.split(" ").map(p => p[0]).join("").substring(0, 2).toUpperCase();
-
-document.getElementById("header-nombre").textContent = nombre;
-document.getElementById("header-avatar").textContent = iniciales;
-document.getElementById("cliente-nombre").textContent = nombre;
-
-// ── Fecha ──
-const hoy = new Date().toLocaleDateString("es-AR", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric"
-});
-document.getElementById("fecha-hoy").textContent = hoy.charAt(0).toUpperCase() + hoy.slice(1);
+const elClienteNombre = document.getElementById("cliente-nombre");
+if (elClienteNombre) elClienteNombre.textContent = nombre;
 
 // ──────────────────────────────────────────
 // FETCH ESTUDIOS DESDE EL BACKEND

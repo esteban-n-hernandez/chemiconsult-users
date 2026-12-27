@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usuarios - CHEMICONSULT</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/sidebar.css"/>
+    <link rel="stylesheet" href="css/sidebar-v2.css"/>
     <link rel="stylesheet" href="css/ui.css"/>
     <link rel="stylesheet" href="css/clientes/clientes.css">
     <link rel="stylesheet" href="css/modal.css">
@@ -17,19 +17,8 @@
 
 <div class="content">
 
-    <div class="page-header">
-        <div>
-            <h1>Usuarios</h1>
-            <p id="fecha-hoy"></p>
-        </div>
-        <div class="header-user">
-            <div class="header-user-info">
-                <p class="header-user-name" id="header-nombre">—</p>
-                <p class="header-user-role" id="header-rol">—</p>
-            </div>
-            <div class="avatar-circle" id="header-avatar">--</div>
-        </div>
-    </div>
+    <div id="header-container" data-title="Usuarios"></div>
+
     <div class="page-actions">
         <button class="btn-verde" id="btnNuevoUsuario">
             <i class="bi bi-person-plus-fill"></i> Nuevo usuario
@@ -258,5 +247,7 @@
 <script src="js/config.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/usuarios.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/header.js"></script>
 </body>
 </html>

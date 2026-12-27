@@ -116,12 +116,12 @@
 
 <script>
     const role = (localStorage.getItem('userRole') || '').toUpperCase();
-    const dashboard = role === 'ROLE_CLIENTE' ? 'dashboard-cliente.html' : 'dashboard-empleado.html';
+    const dashboard = role === 'ROLE_CLIENTE' ? 'dashboard-cliente.html' : 'dashboard-empleado-v2.html';
     document.getElementById('btn-dashboard').href = dashboard;
 
     document.getElementById('btn-logout').addEventListener('click', function(e) {
         e.preventDefault();
-        ['token', 'userEmail', 'userRole', 'userId', 'userName'].forEach(k => localStorage.removeItem(k));
+        ['token', 'userEmail', 'userRole', 'userId', 'userName', 'userModulos'].forEach(k => localStorage.removeItem(k));
         window.location.href = 'login.html';
     });
 </script>
