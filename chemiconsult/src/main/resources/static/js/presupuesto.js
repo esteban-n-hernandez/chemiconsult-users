@@ -11,18 +11,6 @@ async function apiFetch(url, opts = {}) {
     return res;
 }
 
-// ── Toast ──
-function toast(msg, type = "success") {
-    const el  = document.getElementById("toastPres");
-    const ico = el.querySelector("i");
-    document.getElementById("toastPresMsg").textContent = msg;
-    ico.className = type === "error"
-        ? "bi bi-x-circle-fill danger"
-        : "bi bi-check-circle-fill success";
-    el.classList.add("visible");
-    setTimeout(() => el.classList.remove("visible"), 3500);
-}
-
 // ── Helpers ──
 function formatPrecio(val) {
     if (!val && val !== 0) return "$0";
@@ -39,11 +27,6 @@ function formatFecha(isoStr) {
     if (!isoStr) return "-";
     const [y, m, d] = isoStr.split("-");
     return `${d}/${m}/${y}`;
-}
-
-function esc(str) {
-    return String(str || "").replace(/[&<>"']/g, c =>
-        ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":`&#39;` }[c]));
 }
 
 function truncar(s, n) {
@@ -83,7 +66,7 @@ const npClienteDrop  = document.getElementById("npClienteDrop");
 function mostrarClienteDrop(lista) {
     if (!lista.length) { npClienteDrop.style.display = "none"; return; }
     npClienteDrop.innerHTML = lista.map(c =>
-        `<div class="np-cliente-item">${esc(c.label)}</div>`
+        `<div class="np-cliente-item">${escHtml(c.label)}</div>`
     ).join("");
     npClienteDrop.style.display = "block";
     npClienteDrop.querySelectorAll(".np-cliente-item").forEach((el, i) => {
@@ -190,8 +173,8 @@ function irAStep(paso) {
 function validarStep1() {
     const cliente = document.getElementById("npInputCliente").value;
     const fecha   = document.getElementById("npInputFecha").value;
-    if (!cliente.trim()) { toast("Ingresá el nombre del cliente.", "error"); return false; }
-    if (!fecha)   { toast("Ingresá una fecha.", "error"); return false; }
+    if (!cliente.trim()) { mostrarToast("Ingresá el nombre del cliente.", "error"); return false; }
+    if (!fecha)   { mostrarToast("Ingresá una fecha.", "error"); return false; }
     return true;
 }
 
@@ -215,9 +198,9 @@ function npAgregarItem(data = {}) {
     tr.dataset.id = id;
     tr.innerHTML = `
         <td><input class="pres-cell-input" data-field="matriz"
-                   value="${esc(data.matriz || "")}" placeholder="Ej: Efluente"/></td>
+                   value="${escHtml(data.matriz || "")}" placeholder="Ej: Efluente"/></td>
         <td><textarea class="pres-cell-textarea" data-field="determinacion"
-                      rows="2" placeholder="Lista de parámetros...">${esc(data.determinacion || "")}</textarea></td>
+                      rows="2" placeholder="Lista de parámetros...">${escHtml(data.determinacion || "")}</textarea></td>
         <td><input class="pres-cell-input pres-cell-money" data-field="precioUnitario"
                    type="text" value="${data.precioUnitario || ""}" placeholder="0"/></td>
         <td><input class="pres-cell-input pres-cell-cant" data-field="cantidadMuestras"
@@ -270,7 +253,7 @@ document.getElementById("npBtnAgregarItem").addEventListener("click", () => npAg
 // ── Generar y guardar ──
 document.getElementById("npBtnGenerar").addEventListener("click", async () => {
     const filas = document.querySelectorAll("#npItemsBody tr");
-    if (filas.length === 0) { toast("Agregá al menos un ítem.", "error"); return; }
+    if (filas.length === 0) { mostrarToast("Agregá al menos un ítem.", "error"); return; }
 
     const cliente = { razonSocial: document.getElementById("npInputCliente").value.trim() };
 
@@ -305,13 +288,13 @@ document.getElementById("npBtnGenerar").addEventListener("click", async () => {
         const { id, numero } = await res.json();
 
         cerrarModalNuevo();
-        toast("Presupuesto guardado. Descargando PDF...");
+        mostrarToast("Presupuesto guardado. Descargando PDF...");
         cargarHistorial();
 
         await descargarPdf(id, numero);
     } catch (err) {
         console.error(err);
-        toast("Error al generar el presupuesto.", "error");
+        mostrarToast("Error al generar el presupuesto.", "error");
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="bi bi-file-earmark-pdf"></i> Guardar y generar PDF';
@@ -369,7 +352,7 @@ function renderAlertaPendientes() {
         return `
         <div class="pres-alerta-row">
             <span class="pres-alerta-nro">${nro}</span>
-            <span class="pres-alerta-cliente">${esc(p.clienteNombre || "-")}</span>
+            <span class="pres-alerta-cliente">${escHtml(p.clienteNombre || "-")}</span>
             <span class="pres-alerta-dias">hace ${dias} días</span>
             <div class="pres-alerta-acciones">
                 <button class="btn-accion btn-pdf" title="Descargar PDF"
@@ -422,8 +405,8 @@ function renderHistorial() {
         <tr class="${p.estado === "PENDIENTE" ? "hist-row-pendiente" : ""}">
             <td><strong>N°${String(p.numero).padStart(7, "0")}</strong></td>
             <td>${formatFecha(p.fecha)}</td>
-            <td>${esc(p.clienteNombre || "-")}</td>
-            <td>${esc(p.solicitadoPor || "-")}</td>
+            <td>${escHtml(p.clienteNombre || "-")}</td>
+            <td>${escHtml(p.solicitadoPor || "-")}</td>
             <td style="font-weight:600; font-variant-numeric:tabular-nums;">${formatPrecio(p.totalGeneral)}</td>
             <td>
                 <span class="hist-badge hist-badge-${p.estado.toLowerCase()}">${labelEstado(p.estado)}</span>
@@ -498,6 +481,7 @@ document.getElementById("btnRefreshHistorial").addEventListener("click", cargarH
 
 // ── Descargar PDF desde historial ──
 async function descargarPdf(id, numero) {
+    window.LabLoader?.show("informe", "Generando presupuesto PDF...", "Preparando archivo para descarga", 100);
     try {
         const res = await apiFetch(`${API_BASE}/api/presupuesto/${id}/pdf`);
         if (!res.ok) throw new Error();
@@ -509,7 +493,9 @@ async function descargarPdf(id, numero) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
-        toast("Error al descargar el PDF.", "error");
+        mostrarToast("Error al descargar el PDF.", "error");
+    } finally {
+        window.LabLoader?.hide();
     }
 }
 
@@ -520,10 +506,10 @@ async function confirmarEliminar(id, numero) {
     try {
         const res = await apiFetch(`${API_BASE}/api/presupuesto/${id}`, { method: "DELETE" });
         if (!res.ok) throw new Error();
-        toast(`Presupuesto ${nroStr} eliminado.`);
+        mostrarToast(`Presupuesto ${nroStr} eliminado.`);
         cargarHistorial();
     } catch {
-        toast("Error al eliminar el presupuesto.", "error");
+        mostrarToast("Error al eliminar el presupuesto.", "error");
     }
 }
 
@@ -581,10 +567,10 @@ document.getElementById("estadoDrop").addEventListener("click", async e => {
             body: JSON.stringify({ estado: nuevoEstado, fechaRespuesta: null, observaciones: null }),
         });
         if (!res.ok) throw new Error();
-        toast(`Estado actualizado a "${labelEstado(nuevoEstado)}".`);
+        mostrarToast(`Estado actualizado a "${labelEstado(nuevoEstado)}".`);
         cargarHistorial();
     } catch {
-        toast("Error al actualizar el estado.", "error");
+        mostrarToast("Error al actualizar el estado.", "error");
     }
 });
 

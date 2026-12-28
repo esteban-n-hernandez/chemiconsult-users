@@ -3,10 +3,6 @@
 
 const API_URL = `${API_BASE}/api`;
 
-function esc(s) {
-    return (s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 // FIX: endpoint real ya disponible con datos cargados (matriz Líquida) — mock desactivado.
 // Volver a true solo si necesitás developear sin backend levantado.
 const USAR_MOCK_NORMATIVAS = false;
@@ -1667,37 +1663,14 @@ function formatearFecha(fecha) {
     }
 }
 
-function mostrarToast(mensaje, esError = false) {
-    const toast = document.getElementById("toastConfirm");
-    const msg   = document.getElementById("toastMsg");
-    if (!toast || !msg) return;
-    msg.textContent = mensaje;
-    toast.style.backgroundColor = esError ? "#dc3545" : "";
-    toast.classList.add("visible");
-    setTimeout(() => {
-        toast.classList.remove("visible");
-        toast.style.backgroundColor = "";
-    }, 3500);
-}
-
-let _toastCargandoEl = null;
 function mostrarCargando(mensaje) {
-    ocultarCargando();
-    const el = document.createElement("div");
-    el.id = "toastCargando";
-    el.innerHTML = `<span class="spinner-border spinner-border-sm me-2" style="vertical-align:middle;"></span>${mensaje}`;
-    Object.assign(el.style, {
-        position: "fixed", bottom: "24px", left: "50%", transform: "translateX(-50%)",
-        background: "#1e293b", color: "#fff", padding: "12px 24px",
-        borderRadius: "8px", fontSize: "14px", zIndex: "9999",
-        boxShadow: "0 4px 16px rgba(0,0,0,.3)", display: "flex", alignItems: "center",
-        whiteSpace: "nowrap"
-    });
-    document.body.appendChild(el);
-    _toastCargandoEl = el;
+    if (window.LabLoader) {
+        window.LabLoader.show("informe", mensaje || null, null, 0);
+        return;
+    }
 }
 function ocultarCargando() {
-    if (_toastCargandoEl) { _toastCargandoEl.remove(); _toastCargandoEl = null; }
+    window.LabLoader?.hide();
 }
 
 // ============================================================
@@ -1985,7 +1958,7 @@ function renderizarDetalleMuestra(d, metodCatalog = new Map()) {
             metodoHtml = `<div class="param-card-metodo" ${metodoStyle}>${p.metodologiaNombre || "Sin metodología"}</div>`;
         } else if (opcMetod.length === 1) {
             // Una sola metodología: muestra como texto y pre-selecciona con hidden input
-            metodoHtml = `<div class="param-card-metodo" ${metodoStyle}>${esc(opcMetod[0].nombre)}</div>
+            metodoHtml = `<div class="param-card-metodo" ${metodoStyle}>${escHtml(opcMetod[0].nombre)}</div>
                 <input type="hidden" class="param-metodologia-hidden" data-parametro-id="${p.id}" value="${opcMetod[0].id}">`;
         } else {
             metodoHtml = `<select class="param-metodologia-select" data-parametro-id="${p.id}">
@@ -2303,10 +2276,6 @@ function cerrarModalEquipos() {
     document.getElementById("modalEquiposInforme").classList.remove("visible");
 }
 
-function escHtml(s) {
-    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
 async function onGenerarInforme() {
     if (!detalleAnalisisId) return;
     
@@ -2352,7 +2321,7 @@ async function ejecutarGeneracionInforme(equipoIds) {
     const incluirConclusion     = document.getElementById("checkIncluirConclusion")?.checked ?? true;
     const incluirConclusionAuto = document.getElementById("checkIncluirConclusionAuto")?.checked ?? true;
     cerrarModalEquipos();
-    mostrarCargando("Generando informe PDF, por favor espere…");
+    mostrarCargando();
 
     try {
         const resp = await fetchConAuth(`${API_URL}/estudios/${detalleAnalisisId}/generar-informe`, {

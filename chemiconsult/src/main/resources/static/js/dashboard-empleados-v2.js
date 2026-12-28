@@ -144,27 +144,6 @@ function calcularDiasAtraso(fechaLimite) {
     return Math.max(0, Math.ceil((hoy - f) / 86400000));
 }
 
-function escHtml(str) {
-    return String(str ?? "").replace(/[&<>"']/g, (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-    );
-}
-
-// ── Toast ──
-let _toastTimer = null;
-function mostrarToast(msg) {
-    const toast = document.getElementById("toastConfirm") || document.getElementById("toast");
-    if (!toast) return;
-    const msgEl = document.getElementById("toastMsg");
-    if (msgEl) msgEl.textContent = msg;
-    else toast.textContent = msg;
-    toast.classList.add("visible", "show");
-    clearTimeout(_toastTimer);
-    _toastTimer = setTimeout(() => {
-        toast.classList.remove("visible", "show");
-    }, 3200);
-}
-
 // ════════════════════════════════
 //  HELPER AUTENTICADO
 // ════════════════════════════════
@@ -1331,7 +1310,7 @@ async function onUploadAltaInforme() {
 //  GENERAR INFORME PDF
 // ════════════════════════════════
 async function generarInformeDesdeDash(id) {
-    mostrarToast("Generando informe...");
+    window.LabLoader?.show("informe", null, null, 0);
     try {
         const resp = await fetchDash(`${API_BASE}/api/estudios/${id}/generar-informe`, {
             method: "POST",
@@ -1347,7 +1326,9 @@ async function generarInformeDesdeDash(id) {
         mostrarToast("Informe generado correctamente");
         await cargarEstudios();
     } catch {
-        mostrarToast("Error al generar el informe.");
+        mostrarToast("Error al generar el informe.", "danger");
+    } finally {
+        window.LabLoader?.hide();
     }
 }
 

@@ -12,6 +12,8 @@ let clientesCache = [];
 let sucursalesCache = {};
 let usuariosCache = [];
 let tipoFiltroActivo = '';
+let eventosCache = [];
+let filtroListaActivo = 'TODOS';
 
 const COLORES = {
     PENDIENTE:  '#f59e0b',
@@ -47,8 +49,21 @@ async function apiFetch(url, options = {}) {
 // ── Inicialización ────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
     inicializarHeader();
+
+    // Mostrar el matraz en ambos paneles desde el instante 0
+    const calLoader = document.getElementById('cal-initial-loader');
+    const listaCont = document.getElementById('eventos-lista');
+    if (typeof LabLoader !== 'undefined') {
+        if (calLoader) calLoader.innerHTML = LabLoader.inline('calendar', 'Cargando agenda...');
+        if (listaCont) listaCont.innerHTML = LabLoader.inline('calendar', 'Cargando eventos...');
+    }
+
     await Promise.all([cargarClientes(), cargarUsuarios()]);
+
+    // Ocultar el loader inicial y renderizar el calendario
+    if (calLoader) calLoader.style.display = 'none';
     inicializarCalendario();
+
     document.getElementById('btn-nuevo')?.addEventListener('click', abrirNuevo);
 });
 
@@ -68,6 +83,12 @@ function inicializarCalendario() {
         events: cargarEventos,
         loading: (isLoading) => {
             document.getElementById('cal-loading-pill')?.classList.toggle('visible', isLoading);
+
+            const cont = document.getElementById('eventos-lista');
+            if (isLoading && cont && typeof LabLoader !== 'undefined') {
+                cont.innerHTML = LabLoader.inline('flask', 'Cargando eventos de la agenda...');
+
+            }
         },
         eventClick: ({ event }) => abrirDetalle(event),
         dateClick:  ({ dateStr }) => abrirNuevoEnFecha(dateStr),
@@ -99,6 +120,10 @@ async function cargarEventos(info, successCallback, failureCallback) {
         if (tipoFiltroActivo) {
             eventos = eventos.filter(ev => (ev.extendedProps.tipo || 'MUESTREO') === tipoFiltroActivo);
         }
+        eventosCache = eventos
+            .slice()
+            .sort((a, b) => new Date(a.start) - new Date(b.start));
+        renderEventosPanel();
         successCallback(eventos);
     } catch (e) {
         console.error('Error cargando muestreos:', e);
@@ -392,3 +417,78 @@ function labelEstado(e) {
 
 function abrirModal(id)  { document.getElementById(id)?.classList.add('visible'); }
 function cerrarModal(id) { document.getElementById(id)?.classList.remove('visible'); }
+
+// ── Panel derecho: Eventos agendados ──────────────────────
+function cambiarFiltroLista(filtro, btn) {
+    filtroListaActivo = filtro;
+    document.querySelectorAll('.filtro-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderEventosPanel();
+}
+
+function renderEventosPanel() {
+    const cont = document.getElementById('eventos-lista');
+    const countEl = document.getElementById('eventos-count');
+    if (!cont) return;
+
+    const hoy = new Date();
+    const esMismoDia = (d1, d2) =>
+        d1.getFullYear() === d2.getFullYear() &&
+        d1.getMonth() === d2.getMonth() &&
+        d1.getDate() === d2.getDate();
+
+    const inicioSemana = new Date(hoy);
+    inicioSemana.setHours(0, 0, 0, 0);
+    inicioSemana.setDate(hoy.getDate() - hoy.getDay());
+    const finSemana = new Date(inicioSemana);
+    finSemana.setDate(inicioSemana.getDate() + 7);
+
+    const filtrados = eventosCache.filter(ev => {
+        const f = new Date(ev.start);
+        if (filtroListaActivo === 'HOY') return esMismoDia(f, hoy);
+        if (filtroListaActivo === 'SEMANA') return f >= inicioSemana && f < finSemana;
+        if (filtroListaActivo === 'PENDIENTE') return ev.extendedProps.estado === 'PENDIENTE';
+        return true;
+    });
+
+    if (countEl) {
+        countEl.textContent = `${filtrados.length} evento${filtrados.length !== 1 ? 's' : ''}`;
+    }
+
+    if (filtrados.length === 0) {
+        cont.innerHTML = `
+            <div class="eventos-empty">
+                <i class="bi bi-calendar-x"></i>
+                <p>No hay eventos para este filtro</p>
+            </div>`;
+        return;
+    }
+
+    cont.innerHTML = filtrados.map(ev => {
+        const m = ev.extendedProps;
+        const f = new Date(ev.start);
+        const fechaCorta = f.toLocaleDateString('es-AR', {
+            weekday: 'short', day: '2-digit', month: 'short'
+        }).replace('.', '');
+        const horaCorta = f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        const badgeHoy = esMismoDia(f, hoy) ? `<span class="badge-hoy">HOY</span>` : '';
+        const tipoLabel = TIPO_LABELS[m.tipo || 'MUESTREO'] || 'Evento';
+
+        return `
+            <div class="evento-card" data-estado="${m.estado}" onclick="abrirDetallePorId('${ev.id}')">
+                <div class="evento-card-info">
+                    <span class="evento-card-fecha">${fechaCorta} · ${horaCorta} ${badgeHoy}</span>
+                    <span class="evento-card-titulo">${ev.title}</span>
+                    <span class="evento-card-sub">${tipoLabel}${m.sucursalNombre ? ' · ' + m.sucursalNombre : ''}</span>
+                </div>
+                <div class="evento-card-acciones">
+                    <span class="estado-badge estado-${m.estado}">${labelEstado(m.estado)}</span>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function abrirDetallePorId(id) {
+    const ev = calendar.getEventById(String(id));
+    if (ev) abrirDetalle(ev);
+}

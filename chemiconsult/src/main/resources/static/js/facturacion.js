@@ -11,18 +11,6 @@ async function apiFetch(url, opts = {}) {
     return res;
 }
 
-// ── Toast ──
-function toast(msg, tipo = "success") {
-    const el  = document.getElementById("toastFact");
-    const ico = document.getElementById("toastIcon");
-    document.getElementById("toastMsg").textContent = msg;
-    ico.className = tipo === "error"
-        ? "bi bi-x-circle-fill danger"
-        : "bi bi-check-circle-fill success";
-    el.style.display = "flex";
-    setTimeout(() => el.style.display = "none", 3500);
-}
-
 // ── Helpers ──
 function formatPrecio(val) {
     if (!val && val !== 0) return "$0";
@@ -33,11 +21,6 @@ function formatFecha(iso) {
     if (!iso) return "—";
     const [y, m, d] = iso.split("-");
     return `${d}/${m}/${y}`;
-}
-
-function esc(str) {
-    return String(str || "").replace(/[&<>"']/g,
-        c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":`&#39;` }[c]));
 }
 
 function badgeEstado(estado) {
@@ -157,7 +140,7 @@ function renderTabla() {
             <td>${tipoBadge(f.tipoComprobante)}</td>
             <td>${nroCol}</td>
             <td>${formatFecha(f.fechaEmision)}</td>
-            <td>${esc(f.clienteNombre || "—")}</td>
+            <td>${escHtml(f.clienteNombre || "—")}</td>
             <td style="font-weight:600;">${f.total ? formatPrecio(f.total) : "—"}</td>
             <td class="cae-chip">${caeCol}</td>
             <td>${badgeEstado(f.estado)}</td>
@@ -200,9 +183,9 @@ function renderTabla() {
                 const idx = todasFacturas.findIndex(f => f.id === id);
                 if (idx !== -1) todasFacturas[idx].estadoPago = updated.estadoPago;
                 renderTabla();
-                toast(nuevo === "PAGADO" ? "Factura marcada como pagada" : "Factura marcada como pendiente");
+                mostrarToast(nuevo === "PAGADO" ? "Factura marcada como pagada" : "Factura marcada como pendiente");
             } catch {
-                toast("No se pudo actualizar el estado de pago", "error");
+                mostrarToast("No se pudo actualizar el estado de pago", "error");
             }
         });
     });
@@ -275,6 +258,7 @@ document.getElementById("btnRefresh").addEventListener("click", cargarFacturas);
 // ================================================================
 
 async function descargarPDF(id) {
+    window.LabLoader?.show("informe", "Generando factura PDF...", "Preparando comprobante para descarga", 100);
     try {
         const res = await apiFetch(`${API_BASE}/api/factura/${id}/pdf`);
         if (!res.ok) throw new Error();
@@ -289,7 +273,9 @@ async function descargarPDF(id) {
         a.remove();
         URL.revokeObjectURL(url);
     } catch {
-        toast("Error al generar el PDF", "error");
+        mostrarToast("Error al generar el PDF", "error");
+    } finally {
+        window.LabLoader?.hide();
     }
 }
 
@@ -302,7 +288,7 @@ async function abrirArchivoExterno(id) {
         window.open(url, "_blank");
         setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch {
-        toast("Error al abrir el archivo adjunto", "error");
+        mostrarToast("Error al abrir el archivo adjunto", "error");
     }
 }
 
@@ -342,13 +328,13 @@ function abrirDetalle(id) {
         document.getElementById("detItemsBody").innerHTML =
             `<tr><td colspan="5" style="text-align:center;color:var(--color-text-secondary);padding:16px;">
                 <i class="bi bi-paperclip"></i> Factura adjuntada externamente
-                ${f.archivoNombre ? `— ${esc(f.archivoNombre)}` : ""}
+                ${f.archivoNombre ? `— ${escHtml(f.archivoNombre)}` : ""}
              </td></tr>`;
     } else {
         document.getElementById("detItemsBody").innerHTML =
             (f.items || []).map(i => `
                 <tr>
-                    <td>${esc(i.descripcion || "—")}</td>
+                    <td>${escHtml(i.descripcion || "—")}</td>
                     <td style="text-align:center;">${i.cantidad ?? 1}</td>
                     <td style="text-align:right;">${formatPrecio(i.precioUnitario)}</td>
                     <td style="text-align:center;">${i.alicuotaIva ?? 0}%</td>
@@ -390,11 +376,11 @@ document.getElementById("detBtnAnular").addEventListener("click", async () => {
     try {
         const res = await apiFetch(`${API_BASE}/api/factura/${factDetalleActual.id}/anular`, { method: "PUT" });
         if (!res.ok) throw new Error();
-        toast("Factura anulada");
+        mostrarToast("Factura anulada");
         cerrarDetalle();
         await cargarFacturas();
     } catch {
-        toast("Error al anular la factura", "error");
+        mostrarToast("Error al anular la factura", "error");
     }
 });
 
@@ -455,11 +441,11 @@ document.getElementById("detBtnGuardar").addEventListener("click", async () => {
         const updated = await res.json();
         const idx = todasFacturas.findIndex(f => f.id === factDetalleActual.id);
         if (idx >= 0) todasFacturas[idx] = updated;
-        toast("Factura actualizada");
+        mostrarToast("Factura actualizada");
         cerrarDetalle();
         await cargarFacturas();
     } catch {
-        toast("Error al guardar los cambios", "error");
+        mostrarToast("Error al guardar los cambios", "error");
     }
 });
 
@@ -501,9 +487,9 @@ function makeClienteAutocomplete({ inputEl, dropEl, onSelect, onClear }) {
                 gap:8px;border-bottom:1px solid var(--color-border-soft);
                 transition:background .1s;">
                 <div>
-                    <div style="font-size:13px;font-weight:600;color:var(--text-main);">${esc(c.label)}</div>
+                    <div style="font-size:13px;font-weight:600;color:var(--text-main);">${escHtml(c.label)}</div>
                     ${c.cuit
-                        ? `<div style="font-size:11px;color:var(--color-text-secondary);">${esc(c.cuit)}</div>`
+                        ? `<div style="font-size:11px;color:var(--color-text-secondary);">${escHtml(c.cuit)}</div>`
                         : ""}
                 </div>
             </div>`).join("");
@@ -630,8 +616,8 @@ function resetModalNF() {
 document.getElementById("nfBtnSiguiente").addEventListener("click", () => {
     const tipo    = document.getElementById("nfTipoComprobante").value;
     const cliente = document.getElementById("nfClienteInput").value.trim();
-    if (!tipo)    { toast("Seleccioná el tipo de comprobante", "error"); return; }
-    if (!cliente) { toast("Ingresá el receptor de la factura", "error"); return; }
+    if (!tipo)    { mostrarToast("Seleccioná el tipo de comprobante", "error"); return; }
+    if (!cliente) { mostrarToast("Ingresá el receptor de la factura", "error"); return; }
     document.getElementById("nfPaso1").style.display = "none";
     document.getElementById("nfPaso2").style.display = "";
     document.getElementById("nfTitulo").textContent  = `Nueva Factura ${tipo} — Ítems`;
@@ -711,13 +697,13 @@ document.getElementById("nfBtnEmitir").addEventListener("click", async () => {
     });
 
     if (!nfClienteId) {
-        toast("Seleccioná un cliente del listado", "error");
+        mostrarToast("Seleccioná un cliente del listado", "error");
         nfClienteInput.style.borderColor = "var(--color-error, #ef4444)";
         return;
     }
 
     if (!valido || items.length === 0) {
-        toast("Completá todos los ítems (descripción y precio > 0)", "error");
+        mostrarToast("Completá todos los ítems (descripción y precio > 0)", "error");
         return;
     }
 
@@ -746,13 +732,13 @@ document.getElementById("nfBtnEmitir").addEventListener("click", async () => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Error del servidor");
 
-        toast(data.autorizada
+        mostrarToast(data.autorizada
             ? `Factura autorizada — CAE: ${data.cae}`
-            : "Factura rechazada por ARCA (ver detalle)", "error");
+            : "Factura rechazada por ARCA (ver detalle)", data.autorizada ? "success" : "danger");
         cerrarModalNF();
         await cargarFacturas();
     } catch (e) {
-        toast(e.message || "Error al emitir la factura", "error");
+        mostrarToast(e.message || "Error al emitir la factura", "error");
     } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="bi bi-send-check"></i> Emitir factura`;
@@ -807,7 +793,7 @@ adjDropzone.addEventListener("drop", e => {
     adjDropzone.style.background  = "";
     const file = e.dataTransfer.files[0];
     if (file && file.type === "application/pdf") setArchivoAdj(file);
-    else toast("Solo se aceptan archivos PDF", "error");
+    else mostrarToast("Solo se aceptan archivos PDF", "error");
 });
 
 adjArchivoInput.addEventListener("change", () => {
@@ -877,7 +863,7 @@ document.getElementById("adjBtnGuardar").addEventListener("click", async () => {
     };
 
     if (!adjClienteId) {
-        toast("Seleccioná un cliente del listado", "error");
+        mostrarToast("Seleccioná un cliente del listado", "error");
         adjClienteInput.style.borderColor = "var(--color-error, #ef4444)";
         valido = false;
     } else {
@@ -920,11 +906,11 @@ document.getElementById("adjBtnGuardar").addEventListener("click", async () => {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || "Error del servidor");
         }
-        toast("Factura adjuntada correctamente");
+        mostrarToast("Factura adjuntada correctamente");
         cerrarModalAdj();
         await cargarFacturas();
     } catch (e) {
-        toast(e.message || "Error al guardar", "error");
+        mostrarToast(e.message || "Error al guardar", "error");
     } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="bi bi-paperclip"></i> Guardar`;

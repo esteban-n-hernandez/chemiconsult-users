@@ -1,3 +1,12 @@
+// ── Logout compartido ─────────────────────────────────────────────────────────
+const SESSION_KEYS = ['token', 'userEmail', 'userRole', 'userName', 'userId', 'userModulos', 'username'];
+
+window.logout = function (replace = false) {
+    SESSION_KEYS.forEach(k => localStorage.removeItem(k));
+    if (replace) window.location.replace('login.html');
+    else window.location.href = 'login.html';
+};
+
 // ── Refresh silencioso ────────────────────────────────────────────────────────
 
 let _refreshTimer = null;
@@ -39,8 +48,7 @@ async function doTokenRefresh() {
             scheduleTokenRefresh(data.token);
         } else {
             // Token expirado — redirigir al login
-            localStorage.clear();
-            window.location.replace('login.html');
+            window.logout(true);
         }
     } catch {
         // Error de red: no cerrar sesión, intentar de nuevo en 1 minuto

@@ -37,13 +37,21 @@
         </div>
     </div>
 
-    <div class="row g-3">
+    <!-- Loader inicial del tablero -->
+    <div id="tasks-loading" class="tasks-loading-wrap" style="display:none;"></div>
+
+    <div class="row g-3" id="kanbanBoard">
         <!-- Columna Pendiente -->
         <div class="col-12 col-lg-3">
             <div class="kanban-col" data-status="TODO">
                 <div class="kanban-header">
                     <h6 class="m-0">Pendiente</h6>
-                    <span class="badge" id="count-todo">0</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" id="count-todo">0</span>
+                        <button class="btn-col-add" title="Nueva tarea en Pendiente" onclick="abrirNuevaTarea('TODO')">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="col-todo" class="dropzone"></div>
             </div>
@@ -54,7 +62,13 @@
             <div class="kanban-col" data-status="IN_PROGRESS">
                 <div class="kanban-header">
                     <h6 class="m-0">En progreso</h6>
-                    <span class="badge" id="count-inprogress">0</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" id="count-inprogress">0</span>
+                        <button class="btn-col-add" title="Nueva tarea en En progreso"
+                                onclick="abrirNuevaTarea('IN_PROGRESS')">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="col-inprogress" class="dropzone"></div>
             </div>
@@ -65,7 +79,13 @@
             <div class="kanban-col" data-status="EN_REVISION">
                 <div class="kanban-header">
                     <h6 class="m-0">En revisión</h6>
-                    <span class="badge" id="count-revision">0</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" id="count-revision">0</span>
+                        <button class="btn-col-add" title="Nueva tarea en En revisión"
+                                onclick="abrirNuevaTarea('EN_REVISION')">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="col-revision" class="dropzone"></div>
             </div>
@@ -78,7 +98,12 @@
                     <h6 class="m-0">Finalizadas</h6>
                     <div class="d-flex align-items-center gap-2">
                         <span class="badge" id="count-done">0</span>
-                        <button class="btn btn-link-secondary btn-sm p-0" title="Archivar todas las finalizadas" onclick="archiveAllDone()">
+                        <button class="btn-col-add" title="Nueva tarea en Finalizadas"
+                                onclick="abrirNuevaTarea('DONE')">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                        <button class="btn btn-link-secondary btn-sm p-0" title="Archivar todas las finalizadas"
+                                onclick="archiveAllDone()">
                             <i class="bi bi-archive"></i>
                         </button>
                     </div>
@@ -88,7 +113,6 @@
         </div>
     </div>
 </div>
-
 <!-- Modal nueva tarea -->
 <div class="modal-overlay" id="taskModal" onclick="if(event.target===this)cerrarTaskModal()">
     <form class="modal-box" id="taskForm">
@@ -102,123 +126,125 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-            <div class="modal-body">
-                <input type="hidden" id="taskId">
+        <div class="modal-body">
+            <input type="hidden" id="taskId">
 
+            <div class="form-group">
+                <label>Título <span class="required">*</span></label>
+                <input type="text" class="form-control-custom" id="title" required/>
+            </div>
+
+            <div class="form-group">
+                <label>Descripción <span class="task-opt">opcional</span></label>
+                <textarea class="form-control-custom textarea-vertical" id="description" rows="3"
+                          placeholder="Contexto, pasos o links relevantes…"></textarea>
+            </div>
+
+            <div class="form-row">
                 <div class="form-group">
-                    <label>Título <span class="required">*</span></label>
-                    <input type="text" class="form-control-custom" id="title" required/>
+                    <label>Fecha límite <span class="task-opt">opcional</span></label>
+                    <input type="date" class="form-control-custom" id="dueDate"/>
                 </div>
-
                 <div class="form-group">
-                    <label>Descripción <span class="task-opt">opcional</span></label>
-                    <textarea class="form-control-custom textarea-vertical" id="description" rows="3"
-                              placeholder="Contexto, pasos o links relevantes…"></textarea>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Fecha límite <span class="task-opt">opcional</span></label>
-                        <input type="date" class="form-control-custom" id="dueDate"/>
-                    </div>
-                    <div class="form-group">
-                        <label>Asignar a</label>
-                        <select class="form-control-custom" id="asignadoUserId">
-                            <option value="">Sin asignar</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-group" id="statusGroup">
-                    <label>Estado inicial</label>
-                    <div class="estado-picker">
-                        <label class="estado-option">
-                            <input type="radio" name="task-status" value="TODO" checked/>
-                            <span class="estado-dot todo"></span> Pendiente
-                        </label>
-                        <label class="estado-option">
-                            <input type="radio" name="task-status" value="IN_PROGRESS"/>
-                            <span class="estado-dot in-progress"></span> En progreso
-                        </label>
-                        <label class="estado-option">
-                            <input type="radio" name="task-status" value="EN_REVISION"/>
-                            <span class="estado-dot en-revision"></span> En revisión
-                        </label>
-                        <label class="estado-option">
-                            <input type="radio" name="task-status" value="DONE"/>
-                            <span class="estado-dot done"></span> Finalizada
-                        </label>
-                    </div>
+                    <label>Asignar a</label>
+                    <select class="form-control-custom" id="asignadoUserId">
+                        <option value="">Sin asignar</option>
+                    </select>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button class="btn-cancelar" type="button" onclick="cerrarTaskModal()">Cancelar</button>
-                <button class="btn-guardar" type="submit" id="taskSubmitBtn">
-                    <i class="bi bi-check-lg"></i> Guardar
-                </button>
+
+            <div class="form-group" id="statusGroup">
+                <label>Estado inicial</label>
+                <div class="estado-picker">
+                    <label class="estado-option">
+                        <input type="radio" name="task-status" value="TODO" checked/>
+                        <span class="estado-dot todo"></span> Pendiente
+                    </label>
+                    <label class="estado-option">
+                        <input type="radio" name="task-status" value="IN_PROGRESS"/>
+                        <span class="estado-dot in-progress"></span> En progreso
+                    </label>
+                    <label class="estado-option">
+                        <input type="radio" name="task-status" value="EN_REVISION"/>
+                        <span class="estado-dot en-revision"></span> En revisión
+                    </label>
+                    <label class="estado-option">
+                        <input type="radio" name="task-status" value="DONE"/>
+                        <span class="estado-dot done"></span> Finalizada
+                    </label>
+                </div>
             </div>
-        </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancelar" type="button" onclick="cerrarTaskModal()">Cancelar</button>
+            <button class="btn-guardar" type="submit" id="taskSubmitBtn">
+                <i class="bi bi-check-lg"></i> Guardar
+            </button>
+        </div>
+    </form>
 </div>
 
 <!-- Modal archivo -->
 <div class="modal-overlay" id="archivedModal" onclick="if(event.target===this)cerrarArchivedModal()">
     <div class="modal-box modal-box-lg archive-modal-content">
-            <div class="archive-modal-header">
-                <div class="archive-header-left">
-                    <div class="archive-icon-wrap">
-                        <i class="bi bi-archive"></i>
-                    </div>
-                    <div>
-                        <h5 class="archive-title">Tareas archivadas</h5>
-                        <span class="archive-subtitle" id="archivedCount"></span>
-                    </div>
+        <div class="archive-modal-header">
+            <div class="archive-header-left">
+                <div class="archive-icon-wrap">
+                    <i class="bi bi-archive"></i>
                 </div>
-                <button type="button" class="modal-close" onclick="cerrarArchivedModal()"><i class="bi bi-x-lg"></i></button>
-            </div>
-
-            <div class="archive-modal-body">
-                <!-- Buscador -->
-                <div class="archive-search-wrap">
-                    <i class="bi bi-search archive-search-icon"></i>
-                    <input type="text" id="archivedSearch" class="archive-search-input" placeholder="Buscar por título…" oninput="onArchivedSearch(this.value)">
-                </div>
-
-                <!-- Estado vacío -->
-                <div id="archivedEmpty" class="archive-empty" style="display:none;">
-                    <i class="bi bi-archive" style="font-size:2rem; opacity:.25;"></i>
-                    <p class="mt-2 mb-0">No hay tareas archivadas todavía</p>
-                </div>
-
-                <!-- Tabla -->
-                <div id="archivedTableWrap" style="display:none;">
-                    <table class="archive-table">
-                        <thead>
-                            <tr>
-                                <th>Título</th>
-                                <th>Asignada a</th>
-                                <th>Completada</th>
-                                <th>Archivada</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody id="archivedTableBody"></tbody>
-                    </table>
+                <div>
+                    <h5 class="archive-title">Tareas archivadas</h5>
+                    <span class="archive-subtitle" id="archivedCount"></span>
                 </div>
             </div>
+            <button type="button" class="modal-close" onclick="cerrarArchivedModal()"><i class="bi bi-x-lg"></i>
+            </button>
+        </div>
 
-            <div class="archive-modal-footer">
-                <div class="archive-pagination" id="archivedPagination" style="display:none;">
-                    <button class="archive-page-btn" id="prevPage" onclick="changePage(-1)">
-                        <i class="bi bi-chevron-left"></i>
-                    </button>
-                    <span class="archive-page-info" id="pageInfo">1 / 1</span>
-                    <button class="archive-page-btn" id="nextPage" onclick="changePage(1)">
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-                </div>
-                <button class="btn-cancelar" onclick="cerrarArchivedModal()">Cerrar</button>
+        <div class="archive-modal-body">
+            <!-- Buscador -->
+            <div class="archive-search-wrap">
+                <i class="bi bi-search archive-search-icon"></i>
+                <input type="text" id="archivedSearch" class="archive-search-input" placeholder="Buscar por título…"
+                       oninput="onArchivedSearch(this.value)">
+            </div>
+
+            <!-- Estado vacío -->
+            <div id="archivedEmpty" class="archive-empty" style="display:none;">
+                <i class="bi bi-archive" style="font-size:2rem; opacity:.25;"></i>
+                <p class="mt-2 mb-0">No hay tareas archivadas todavía</p>
+            </div>
+
+            <!-- Tabla -->
+            <div id="archivedTableWrap" style="display:none;">
+                <table class="archive-table">
+                    <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Asignada a</th>
+                        <th>Completada</th>
+                        <th>Archivada</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody id="archivedTableBody"></tbody>
+                </table>
             </div>
         </div>
+
+        <div class="archive-modal-footer">
+            <div class="archive-pagination" id="archivedPagination" style="display:none;">
+                <button class="archive-page-btn" id="prevPage" onclick="changePage(-1)">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <span class="archive-page-info" id="pageInfo">1 / 1</span>
+                <button class="archive-page-btn" id="nextPage" onclick="changePage(1)">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+            <button class="btn-cancelar" onclick="cerrarArchivedModal()">Cerrar</button>
+        </div>
+    </div>
 </div>
 
 <script src="js/config.js"></script>
@@ -226,5 +252,7 @@
 <script src="js/task.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/header.js"></script>
+<script src="js/lab-loader.js"></script>
+<script src="js/task.js"></script>
 </body>
 </html>

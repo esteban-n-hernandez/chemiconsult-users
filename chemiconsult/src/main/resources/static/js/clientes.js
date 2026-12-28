@@ -599,20 +599,6 @@ function limpiarErrores() {
     document.querySelectorAll('.form-control-custom').forEach(el => el.classList.remove('error'));
 }
 
-function mostrarToast(msg, tipo = 'success') {
-    const iconMap = {
-        success: 'bi-check-circle-fill',
-        danger:  'bi-x-circle-fill',
-        warning: 'bi-exclamation-circle-fill'
-    };
-    const toast = document.getElementById('toastConfirm');
-    const icon  = document.getElementById('toastIcon');
-    icon.className = `bi ${iconMap[tipo] || iconMap.success} ${tipo}`;
-    document.getElementById('toastMsg').textContent = msg;
-    toast.classList.add('visible');
-    setTimeout(() => toast.classList.remove('visible'), 3500);
-}
-
 function formatCondicionIVA(val) {
     const map = {
         RESPONSABLE_INSCRIPTO: 'Resp. Inscripto',

@@ -186,8 +186,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('profile-sheet-close')?.addEventListener('click', () => closeSheet('profile-sheet'));
 
     document.getElementById('profile-logout-btn')?.addEventListener('click', () => {
-        ['token', 'userEmail', 'userRole', 'userName', 'userId', 'userModulos', 'username'].forEach(k =>
-            localStorage.removeItem(k));
-        window.location.href = 'login.html';
+        window.logout();
     });
 });

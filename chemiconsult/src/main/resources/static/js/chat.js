@@ -87,11 +87,6 @@
         } catch (_) { return 0; }
     }
 
-    function escHtml(str) {
-        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-                  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    }
-
     // ── Render mensajes ───────────────────────────────────────────────────────
     function renderMensaje(m) {
         const esYo = m.emisorId === miUserId();
