@@ -2,11 +2,11 @@ name: "CodeQL Security Scan"
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "test" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "test" ]
   schedule:
-    # Ejecuta un escaneo automático todos los lunes a las 09:00
+    # Ejecuta un escaneo automático todos los lunes a las 09:00 ART (12:00 UTC)
     - cron: '0 12 * * 1'
 
 jobs:
@@ -39,11 +39,11 @@ jobs:
           queries: security-extended
 
       # Configura Java y compila tu proyecto Maven dentro de /chemiconsult
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         if: matrix.language == 'java-kotlin'
         uses: actions/setup-java@v4
         with:
-          java-version: '21' # Cambiá a '21' u '11' si tu pom.xml usa otra versión
+          java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
           cache-dependency-path: chemiconsult/pom.xml
@@ -56,4 +56,4 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
         with:
-          category: "/language:${{matrix.language}}"
+          category: "/language:${{ matrix.language }}"
