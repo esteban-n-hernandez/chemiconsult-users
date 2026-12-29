@@ -64,7 +64,7 @@ public class ClienteController {
     @PreAuthorize("hasRole('ADMIN') or hasRole('IT')")
     @PostMapping
     public ResponseEntity<ClienteDE> createCliente(@RequestBody ClienteTO to) {
-        log.info("Creando nuevo cliente: {}", to);
+        log.info("Creando nuevo cliente.");
         ClienteDE creado = clienteService.createCliente(to);
         return ResponseEntity.status(201).body(creado);
     }
@@ -75,7 +75,7 @@ public class ClienteController {
     public ResponseEntity<ClienteDE> updateCliente(
             @PathVariable Long id,
             @RequestBody ClienteTO to) {
-        log.info("Actualizando cliente con ID: {} con datos: {}", id, to);
+        log.info("Actualizando cliente con ID: {} ", id);
         ClienteDE actualizado = clienteService.updateCliente(id, to);
         return ResponseEntity.ok(actualizado);
     }

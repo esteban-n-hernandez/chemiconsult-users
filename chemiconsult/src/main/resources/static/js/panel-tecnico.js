@@ -2,10 +2,6 @@ const API_URL = `${API_BASE}/api`;
 
 let empleadosCache = [];
 
-function esc(s) {
-    return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 function formatFechaTabla(iso) {
     if (!iso) return '-';
     const [y, m, d] = iso.split('-');
@@ -55,8 +51,8 @@ const tablas = {
         renderAccionesExtra: r => `<button class="btn-accion-info" onclick="verParametros(${r.id})" title="Ver parámetros"><i class="bi bi-eye"></i></button>`,
         editUrl: id => `${API_URL}/resoluciones/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-desc" value="${esc(r.descripcion || '')}" placeholder="Organismo emisor" style="width:100%"></td>`,
+            <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-desc" value="${escHtml(r.descripcion || '')}" placeholder="Organismo emisor" style="width:100%"></td>`,
         buildPutBody: r => ({ nombre: document.getElementById('ef-nombre').value.trim(), descripcion: document.getElementById('ef-desc').value.trim() || null }),
     },
     parametros: {
@@ -69,23 +65,23 @@ const tablas = {
         sortFn: (a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }),
         renderFila: r => {
             const analista = r.responsable
-                ? `<span class="badge-analista">${esc(r.responsable.username)}</span>`
+                ? `<span class="badge-analista">${escHtml(r.responsable.username)}</span>`
                 : '<span class="text-muted-pt">Sin asignar</span>';
             const tipoLabel = labelTipoAnalisis(r.tipoAnalisis);
             return `<td>${r.nombre}</td><td>${tipoLabel}</td><td>${analista}</td>`;
         },
         textoVacio: 'No hay parámetros cargados.',
         textoBuscar: r => `${r.nombre} ${r.responsable?.username || ''} ${r.tipoAnalisis || ''}`,
-        renderAccionesExtra: r => `<button class="btn-accion-info" onclick="verMetodologias(${r.id}, '${esc(r.nombre)}')" title="Metodologías asociadas"><i class="bi bi-journal-bookmark"></i></button>`,
+        renderAccionesExtra: r => `<button class="btn-accion-info" onclick="verMetodologias(${r.id}, '${escHtml(r.nombre)}')" title="Metodologías asociadas"><i class="bi bi-journal-bookmark"></i></button>`,
         editUrl: id => `${API_URL}/parametros/${id}`,
         renderFilaEdit: r => {
             const opts = empleadosCache.map(u =>
-                `<option value="${u.id}" ${r.responsable?.id === u.id ? 'selected' : ''}>${esc(u.username)}</option>`
+                `<option value="${u.id}" ${r.responsable?.id === u.id ? 'selected' : ''}>${escHtml(u.username)}</option>`
             ).join('');
             const tipoOpts = [{ value: '', label: 'Sin clasificar' }, ...TIPOS_ANALISIS]
                 .map(o => `<option value="${o.value}" ${(r.tipoAnalisis || '') === o.value ? 'selected' : ''}>${o.label}</option>`).join('');
             return `
-                <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>
+                <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>
                 <td>
                     <select id="ef-tipo" class="unidad-inline-input" style="width:100%">
                         ${tipoOpts}
@@ -118,8 +114,8 @@ const tablas = {
         textoBuscar: r => `${r.nombre} ${r.descripcion || ''}`,
         editUrl: id => `${API_URL}/metodologias/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-desc" value="${esc(r.descripcion || '')}" placeholder="Referencia bibliográfica" style="width:100%"></td>`,
+            <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-desc" value="${escHtml(r.descripcion || '')}" placeholder="Referencia bibliográfica" style="width:100%"></td>`,
         buildPutBody: r => ({ nombre: document.getElementById('ef-nombre').value.trim(), descripcion: document.getElementById('ef-desc').value.trim() || null }),
     },
     tiposmuestra: {
@@ -134,7 +130,7 @@ const tablas = {
         textoBuscar: r => `${r.nombre} ${r.matriz?.nombre || ''}`,
         editUrl: id => `${API_URL}/tipos-muestra/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>
             <td>${r.matriz?.nombre || '-'}</td>`,
         buildPutBody: r => ({ nombre: document.getElementById('ef-nombre').value.trim(), matrizId: r.matriz?.id || null }),
     },
@@ -150,7 +146,7 @@ const tablas = {
         textoBuscar: r => r.nombre,
         editUrl: id => `${API_URL}/categorias-documento/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>`,
+            <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>`,
         buildPutBody: r => ({ nombre: document.getElementById('ef-nombre').value.trim() }),
     },
     gruposInforme: {
@@ -160,13 +156,13 @@ const tablas = {
         pagId:    'paginadorGruposInforme',
         colSpan:  4,
         data: [], filtro: '', pagina: 1, porPagina: 20,
-        renderFila: r => `<td>${esc(r.label)}</td><td><code style="font-size:11px">${esc(r.codigo)}</code></td><td>${r.orden ?? 0}</td>`,
+        renderFila: r => `<td>${escHtml(r.label)}</td><td><code style="font-size:11px">${escHtml(r.codigo)}</code></td><td>${r.orden ?? 0}</td>`,
         textoVacio: 'No hay grupos definidos.',
         textoBuscar: r => `${r.label} ${r.codigo}`,
         editUrl: id => `${API_URL}/grupos-informe/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-label" value="${esc(r.label)}" style="width:100%" placeholder="Nombre del grupo"></td>
-            <td><input class="unidad-inline-input" id="ef-codigo" value="${esc(r.codigo)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-label" value="${escHtml(r.label)}" style="width:100%" placeholder="Nombre del grupo"></td>
+            <td><input class="unidad-inline-input" id="ef-codigo" value="${escHtml(r.codigo)}" style="width:100%"></td>
             <td><input type="number" class="unidad-inline-input" id="ef-orden" value="${r.orden ?? 0}" style="width:60px" min="0"></td>`,
         buildPutBody: r => ({
             label:  document.getElementById('ef-label').value.trim(),
@@ -182,21 +178,21 @@ const tablas = {
         colSpan:  7,
         data: [], filtro: '', pagina: 1, porPagina: 20,
         renderFila: r => `
-            <td>${esc(r.nombre)}${r.activo ? '' : ' <span style="color:#aaa;font-size:11px">(inactivo)</span>'}</td>
-            <td>${esc(r.marca || '-')}</td>
-            <td>${esc(r.modelo || '-')}</td>
-            <td>${esc(r.nroSerie || '-')}</td>
-            <td>${esc(r.certificacion || '-')}</td>
+            <td>${escHtml(r.nombre)}${r.activo ? '' : ' <span style="color:#aaa;font-size:11px">(inactivo)</span>'}</td>
+            <td>${escHtml(r.marca || '-')}</td>
+            <td>${escHtml(r.modelo || '-')}</td>
+            <td>${escHtml(r.nroSerie || '-')}</td>
+            <td>${escHtml(r.certificacion || '-')}</td>
             <td>${r.vencimiento ? formatFechaTabla(r.vencimiento) : '-'}</td>`,
         textoVacio: 'No hay equipos registrados.',
         textoBuscar: r => `${r.nombre} ${r.marca || ''} ${r.modelo || ''} ${r.nroSerie || ''} ${r.certificacion || ''}`,
         editUrl: id => `${API_URL}/equipos/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombre" value="${esc(r.nombre)}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-marca" value="${esc(r.marca || '')}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-modelo" value="${esc(r.modelo || '')}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-nroSerie" value="${esc(r.nroSerie || '')}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-certificacion" value="${esc(r.certificacion || '')}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-nombre" value="${escHtml(r.nombre)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-marca" value="${escHtml(r.marca || '')}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-modelo" value="${escHtml(r.modelo || '')}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-nroSerie" value="${escHtml(r.nroSerie || '')}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-certificacion" value="${escHtml(r.certificacion || '')}" style="width:100%"></td>
             <td><input type="date" class="unidad-inline-input" id="ef-vencimiento" value="${r.vencimiento || ''}"></td>`,
         buildPutBody: r => ({
             nombre:        document.getElementById('ef-nombre').value.trim(),
@@ -218,16 +214,16 @@ const tablas = {
         selected: new Set(),
         data: [], filtro: '', pagina: 1, porPagina: 10,
         renderFila: r => `
-            <td>${esc(r.nombreServicio)}</td>
-            <td>${esc(r.descripcion || '-')}</td>
+            <td>${escHtml(r.nombreServicio)}</td>
+            <td>${escHtml(r.descripcion || '-')}</td>
             <td>$ ${(r.precio ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
             <td>${r.precioConImpuesto != null ? '$ ' + r.precioConImpuesto.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span class="text-muted-pt">—</span>'}</td>`,
         textoVacio: 'No hay servicios registrados.',
         textoBuscar: r => `${r.nombreServicio} ${r.descripcion || ''}`,
         editUrl: id => `${API_URL}/precios/${id}`,
         renderFilaEdit: r => `
-            <td><input class="unidad-inline-input" id="ef-nombreServicio" value="${esc(r.nombreServicio)}" style="width:100%"></td>
-            <td><input class="unidad-inline-input" id="ef-desc" value="${esc(r.descripcion || '')}" placeholder="Descripción opcional" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-nombreServicio" value="${escHtml(r.nombreServicio)}" style="width:100%"></td>
+            <td><input class="unidad-inline-input" id="ef-desc" value="${escHtml(r.descripcion || '')}" placeholder="Descripción opcional" style="width:100%"></td>
             <td><input type="number" class="unidad-inline-input" id="ef-precio" value="${r.precio ?? ''}" min="0" step="0.01" style="width:100%"></td>
             <td><input type="number" class="unidad-inline-input" id="ef-precioImpuesto" value="${r.precioConImpuesto ?? ''}" min="0" step="0.01" placeholder="—" style="width:100%"></td>`,
         buildPutBody: r => ({
@@ -423,7 +419,7 @@ async function cargarEmpleados() {
         const sel = document.getElementById('paramAnalista');
         if (sel) {
             sel.innerHTML = '<option value="">Sin asignar</option>' +
-                empleadosCache.map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join('');
+                empleadosCache.map(u => `<option value="${u.id}">${escHtml(u.username)}</option>`).join('');
         }
     } catch (err) {
         console.error('Error cargando empleados:', err);
@@ -794,7 +790,9 @@ async function verParametros(id) {
     const cuerpo  = document.getElementById('paramsModalCuerpo');
 
     titulo.textContent = 'Cargando...';
-    cuerpo.innerHTML   = '<p class="params-loading">Cargando parámetros...</p>';
+    cuerpo.innerHTML   = window.LabLoader
+        ? window.LabLoader.inline('flask', 'Cargando parámetros...')
+        : '<p class="params-loading">Cargando parámetros...</p>';
     overlay.classList.add('visible');
 
     await _cargarYRenderModalParams();
@@ -852,9 +850,9 @@ function _renderEditorParams(detalle, todosLosParams) {
                 ).join('');
                 return `
                 <tr>
-                    <td>${esc(p.nombre)}</td>
+                    <td>${escHtml(p.nombre)}</td>
                     <td>
-                        <input type="text" class="unidad-inline-input" value="${esc(p.unidad || '')}"
+                        <input type="text" class="unidad-inline-input" value="${escHtml(p.unidad || '')}"
                                placeholder="sin unidad"
                                onblur="actualizarUnidadParamDestino(${d.id}, ${p.id}, this.value)"
                                onkeydown="if(event.key==='Enter'){this.blur();}">
@@ -884,7 +882,7 @@ function _renderEditorParams(detalle, todosLosParams) {
         const filasExcluidos = excluded.length > 0
             ? excluded.map(p => `
                 <tr data-nombre-excluido="${p.nombre.toLowerCase()}" data-destino-excluido="${d.id}">
-                    <td>${esc(p.nombre)}</td>
+                    <td>${escHtml(p.nombre)}</td>
                     <td><input type="text" id="unidadInput_${d.id}_${p.id}" class="unidad-inline-input" placeholder="ej: mg/L"></td>
                     <td>
                         <button class="btn-accion-info" onclick="agregarParamADestino(${d.id}, ${p.id})" title="Agregar">
@@ -899,7 +897,7 @@ function _renderEditorParams(detalle, todosLosParams) {
                 <div class="destino-section-header" onclick="toggleDestinoSection(this)">
                     <div class="destino-header-left">
                         <i class="bi bi-chevron-down destino-toggle-icon"></i>
-                        <span class="destino-nombre">${esc(d.nombre)}</span>
+                        <span class="destino-nombre">${escHtml(d.nombre)}</span>
                     </div>
                     <button class="btn-accion-danger" onclick="event.stopPropagation();eliminarDestino(${d.id})" title="Eliminar destino">
                         <i class="bi bi-trash"></i>
@@ -1040,7 +1038,7 @@ function abrirEditorLimite(destinoId, parametroId) {
 
     document.getElementById('limiteDestinoId').value         = destinoId;
     document.getElementById('limiteParamId').value           = parametroId;
-    document.getElementById('limiteModalTitulo').textContent = `Límite — ${p.nombre} (${esc(destino.nombre)})`;
+    document.getElementById('limiteModalTitulo').textContent = `Límite — ${p.nombre} (${escHtml(destino.nombre)})`;
     document.getElementById('limiteTipo').value              = p.tipoLimite || 'NE';
     document.getElementById('limiteMin').value               = p.valorMinimo ?? '';
     document.getElementById('limiteMax').value               = p.valorMaximo ?? '';
@@ -1205,7 +1203,9 @@ let _metodologiasList = [];  // cache para el select
 async function verMetodologias(parametroId, parametroNombre) {
     _metodoParamId = parametroId;
     document.getElementById('metodoModalTitulo').textContent = `Metodologías — ${parametroNombre}`;
-    document.getElementById('metodoTbody').innerHTML = '<tr><td colspan="3" style="padding:12px;color:#888">Cargando…</td></tr>';
+    document.getElementById('metodoTbody').innerHTML = window.LabLoader
+        ? `<tr><td colspan="3">${window.LabLoader.inline('droplet', 'Cargando metodologías...')}</td></tr>`
+        : '<tr><td colspan="3" style="padding:12px;color:#888">Cargando…</td></tr>';
     document.getElementById('metodoSearchInput').value = '';
     document.getElementById('metodoSelectMetod').value = '';
     document.getElementById('metodoComboDrop').style.display = 'none';
@@ -1244,8 +1244,8 @@ function _renderMetodoTabla(lista) {
         ).join('');
         return `
         <tr>
-            <td>${esc(pm.metodologia?.nombre || '—')}</td>
-            <td>${pm.matriz ? esc(pm.matriz.nombre) : '<span style="color:#aaa;font-style:italic">Cualquier matriz</span>'}</td>
+            <td>${escHtml(pm.metodologia?.nombre || '—')}</td>
+            <td>${pm.matriz ? escHtml(pm.matriz.nombre) : '<span style="color:#aaa;font-style:italic">Cualquier matriz</span>'}</td>
             <td>
                 <select class="form-control-custom metodo-tipo-select" style="font-size:12px;padding:4px 8px;"
                         onchange="actualizarTipoMetodologia(${pm.id}, this.value)">
@@ -1288,7 +1288,7 @@ function _renderComboDrop(query) {
         drop.innerHTML = '<div class="metodo-combo-item metodo-combo-empty">Sin resultados</div>';
     } else {
         drop.innerHTML = filtrados.map(m =>
-            `<div class="metodo-combo-item" data-id="${m.id}" data-nombre="${esc(m.nombre)}">${esc(m.nombre)}</div>`
+            `<div class="metodo-combo-item" data-id="${m.id}" data-nombre="${escHtml(m.nombre)}">${escHtml(m.nombre)}</div>`
         ).join('');
         drop.querySelectorAll('.metodo-combo-item').forEach(item => {
             item.addEventListener('mousedown', e => {
@@ -1530,11 +1530,11 @@ function _renderListaParams(checkedIds = []) {
     contenedor.innerHTML = activos.map(p => `
         <label style="display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:13px;transition:background .1s;" class="plantilla-param-row"
                onmouseover="this.style.background='var(--bg-hover,#f3f4f6)'" onmouseout="this.style.background=''">
-            <input type="checkbox" class="check-plantilla-param" value="${p.id}" data-nombre="${esc(p.nombre)}" data-unidad="${esc(p.unidad || '')}"
+            <input type="checkbox" class="check-plantilla-param" value="${p.id}" data-nombre="${escHtml(p.nombre)}" data-unidad="${escHtml(p.unidad || '')}"
                    style="accent-color:var(--verde,#2e7d32);width:14px;height:14px;flex-shrink:0;"
                    ${checkedSet.has(p.id) ? 'checked' : ''}>
-            <span style="flex:1;">${esc(p.nombre)}</span>
-            ${p.unidad ? `<span style="font-size:11px;color:var(--text-muted,#6b7280);">${esc(p.unidad)}</span>` : ''}
+            <span style="flex:1;">${escHtml(p.nombre)}</span>
+            ${p.unidad ? `<span style="font-size:11px;color:var(--text-muted,#6b7280);">${escHtml(p.unidad)}</span>` : ''}
         </label>
     `).join('');
     _actualizarPanelSeleccionados();
@@ -1558,8 +1558,8 @@ function _actualizarPanelSeleccionados() {
     }
     panel.innerHTML = checked.map(cb => `
         <div style="display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:5px;background:var(--verde-suave,#edf7ee);border:1px solid var(--verde-borde,#bbf7d0);">
-            <span style="flex:1;font-size:13px;font-weight:600;color:var(--text,#111827);">${esc(cb.dataset.nombre)}</span>
-            ${cb.dataset.unidad ? `<span style="font-size:11px;color:var(--text-muted,#6b7280);">${esc(cb.dataset.unidad)}</span>` : ''}
+            <span style="flex:1;font-size:13px;font-weight:600;color:var(--text,#111827);">${escHtml(cb.dataset.nombre)}</span>
+            ${cb.dataset.unidad ? `<span style="font-size:11px;color:var(--text-muted,#6b7280);">${escHtml(cb.dataset.unidad)}</span>` : ''}
             <button type="button" onclick="_quitarParamSeleccionado('${cb.value}')"
                     style="background:none;border:none;cursor:pointer;color:var(--verde,#2e7d32);opacity:.6;padding:0 2px;font-size:14px;line-height:1;"
                     title="Quitar">×</button>
@@ -1637,8 +1637,8 @@ function _renderTablaPlantillas() {
 
     tbody.innerHTML = pagina.map(p => `
         <tr style="${!p.activo ? 'opacity:.55;' : ''}">
-            <td style="font-weight:500">${esc(p.nombre)}${!p.activo ? ' <span style="font-size:11px;color:#b91c1c">(inactiva)</span>' : ''}</td>
-            <td style="font-size:13px;color:#6b7280">${esc(p.descripcion || '—')}</td>
+            <td style="font-weight:500">${escHtml(p.nombre)}${!p.activo ? ' <span style="font-size:11px;color:#b91c1c">(inactiva)</span>' : ''}</td>
+            <td style="font-size:13px;color:#6b7280">${escHtml(p.descripcion || '—')}</td>
             <td style="font-size:13px">
                 <span style="display:inline-flex;align-items:center;gap:4px;background:#f3f4f6;border-radius:12px;padding:2px 8px;font-size:12px;color:#374151;">
                     <i class="bi bi-list-check"></i> ${(p.parametros || []).length}
@@ -1657,7 +1657,7 @@ function _renderTablaPlantillas() {
                             <i class="bi bi-arrow-repeat"></i>
                            </button>`
                     }
-                    <button class="btn-accion btn-accion-rojo" onclick="_eliminarPlantilla(${p.id}, '${esc(p.nombre)}')" title="Eliminar">
+                    <button class="btn-accion btn-accion-rojo" onclick="_eliminarPlantilla(${p.id}, '${escHtml(p.nombre)}')" title="Eliminar">
                         <i class="bi bi-trash3"></i>
                     </button>
                 </div>

@@ -30,6 +30,19 @@
                 </div>`;
             document.body.appendChild(overlay);
         }
+
+        // Auto-cargar LabLoader una sola vez en todas las páginas que usan ui.js
+        if (!document.querySelector('link[href*="lab-loader.css"]')) {
+            const llCss = document.createElement('link');
+            llCss.rel = 'stylesheet';
+            llCss.href = 'css/lab-loader.css';
+            document.head.appendChild(llCss);
+        }
+        if (!document.querySelector('script[src*="lab-loader.js"]')) {
+            const llJs = document.createElement('script');
+            llJs.src = 'js/lab-loader.js';
+            document.body.appendChild(llJs);
+        }
     }
 
     if (document.readyState === 'loading') {
@@ -38,9 +51,21 @@
         injectDOM();
     }
 
-    // Toast global — las páginas con su propio mostrarToast lo van a pisar al cargarse después
+    // Escape HTML compartido
+    window.escHtml = function (str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+
+    // Toast global unificado (acepta 'success' | 'danger' | 'error' | 'warning' o booleano esError)
     window.mostrarToast = function (msg, tipo = 'success') {
         if (!_injected) injectDOM();
+        if (tipo === true || tipo === 'error') tipo = 'danger';
+        else if (!tipo || tipo === false) tipo = 'success';
         const iconMap = {
             success: 'bi-check-circle-fill',
             danger:  'bi-x-circle-fill',
@@ -48,9 +73,10 @@
         };
         const toast = document.getElementById('ui-toast');
         if (!toast) return;
-        document.getElementById('ui-toast-icon').className = `bi ${iconMap[tipo] || iconMap.success}`;
+        const resolved = iconMap[tipo] ? tipo : 'success';
+        document.getElementById('ui-toast-icon').className = `bi ${iconMap[resolved]}`;
         document.getElementById('ui-toast-msg').textContent = msg;
-        toast.className = `visible ${tipo}`;
+        toast.className = `visible ${resolved}`;
         clearTimeout(toast._t);
         toast._t = setTimeout(() => { toast.className = ''; }, 3500);
     };

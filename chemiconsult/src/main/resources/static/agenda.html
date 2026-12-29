@@ -22,21 +22,20 @@
 
     <div id="header-container" data-title="Agenda"></div>
 
-    <!-- Toolbar de la agenda -->
+    <!-- Toolbar superior -->
     <div class="agenda-toolbar">
         <div class="agenda-toolbar-left">
-            <button class="view-btn active" onclick="cambiarVista('dayGridMonth', this)">
-                <i class="bi bi-calendar3"></i> Mes
-            </button>
-            <button class="view-btn" onclick="cambiarVista('timeGridWeek', this)">
-                <i class="bi bi-calendar-week"></i> Semana
-            </button>
-            <button class="view-btn" onclick="cambiarVista('timeGridDay', this)">
-                <i class="bi bi-calendar-day"></i> Día
-            </button>
-            <button class="view-btn" onclick="cambiarVista('listMonth', this)">
-                <i class="bi bi-list-ul"></i> Lista
-            </button>
+            <div class="view-segmented">
+                <button class="view-btn active" onclick="cambiarVista('dayGridMonth', this)">
+                    <i class="bi bi-calendar3"></i> Mes
+                </button>
+                <button class="view-btn" onclick="cambiarVista('timeGridWeek', this)">
+                    <i class="bi bi-calendar-week"></i> Semana
+                </button>
+                <button class="view-btn" onclick="cambiarVista('timeGridDay', this)">
+                    <i class="bi bi-calendar-day"></i> Día
+                </button>
+            </div>
             <select class="filtro-tipo-select" id="filtro-tipo">
                 <option value="">Todos los tipos</option>
                 <option value="MUESTREO">Muestreo</option>
@@ -45,34 +44,65 @@
                 <option value="OTRO">Otro</option>
             </select>
         </div>
-        <button class="btn-verde" id="btn-nuevo">
-            <i class="bi bi-plus-lg"></i> Nuevo evento
-        </button>
-    </div>
 
-    <!-- Leyenda de estados -->
-    <div class="agenda-legend">
-        <div class="legend-item">
-            <div class="legend-dot" style="background:#f59e0b;"></div> Pendiente
-        </div>
-        <div class="legend-item">
-            <div class="legend-dot" style="background:#5EA504;"></div> Confirmado
-        </div>
-        <div class="legend-item">
-            <div class="legend-dot" style="background:#64748b;"></div> Realizado
-        </div>
-        <div class="legend-item">
-            <div class="legend-dot" style="background:#ef4444;"></div> Cancelado
+        <!-- Leyenda compacta tipo chips -->
+        <div class="agenda-legend">
+            <div class="legend-chip"><span class="legend-dot" style="background:#f59e0b;"></span> Pendiente</div>
+            <div class="legend-chip"><span class="legend-dot" style="background:#5EA504;"></span> Confirmado</div>
+            <div class="legend-chip"><span class="legend-dot" style="background:#64748b;"></span> Realizado</div>
+            <div class="legend-chip"><span class="legend-dot" style="background:#ef4444;"></span> Cancelado</div>
         </div>
     </div>
 
-    <!-- Calendario -->
-    <div class="calendar-wrapper">
-        <div id="cal-loading-pill" class="cal-loading-pill">
-            <div class="cal-loading-dot"></div>
-            <span>Cargando…</span>
+    <!-- SPLIT VIEW: Calendario + Listado de eventos -->
+    <div class="agenda-split">
+
+        <!-- Panel Izquierdo: Calendario -->
+        <div class="calendar-wrapper">
+            <div id="cal-loading-pill" class="cal-loading-pill">
+                <div class="cal-loading-dot"></div>
+                <span>Cargando…</span>
+            </div>
+            <!-- 👇 Nuevo: loader centrado para la carga inicial del calendario -->
+            <div id="cal-initial-loader" class="cal-initial-loader"></div>
+            <div id="calendario"></div>
         </div>
-        <div id="calendario"></div>
+
+        <!-- Panel Derecho: Eventos agendados -->
+        <aside class="eventos-panel">
+            <div class="eventos-panel-header">
+                <div>
+                    <h6 class="eventos-panel-title">Eventos agendados</h6>
+                    <small class="eventos-panel-count" id="eventos-count">0 eventos</small>
+                </div>
+                <button class="btn-verde" id="btn-nuevo">
+                    <i class="bi bi-plus-lg"></i> Nuevo evento
+                </button>
+            </div>
+
+            <!-- Filtros rápidos tipo píldora -->
+            <div class="eventos-filtros">
+                <button class="filtro-pill active" data-filtro="TODOS" onclick="cambiarFiltroLista('TODOS', this)">
+                    Todos
+                </button>
+                <button class="filtro-pill" data-filtro="HOY" onclick="cambiarFiltroLista('HOY', this)">Hoy</button>
+                <button class="filtro-pill" data-filtro="SEMANA" onclick="cambiarFiltroLista('SEMANA', this)">Esta
+                    semana
+                </button>
+                <button class="filtro-pill" data-filtro="PENDIENTE" onclick="cambiarFiltroLista('PENDIENTE', this)">
+                    Pendientes
+                </button>
+            </div>
+
+            <!-- Listado scrolleable -->
+            <div class="eventos-lista" id="eventos-lista">
+                <div class="eventos-empty">
+                    <i class="bi bi-calendar-x"></i>
+                    <p>No hay eventos para mostrar</p>
+                </div>
+            </div>
+        </aside>
+
     </div>
 </div>
 
@@ -171,159 +201,159 @@
 <div class="modal-overlay" id="formModal" onclick="if(event.target===this)cerrarModal('formModal')">
     <form class="modal-box modal-box-md" id="muestreoForm">
 
-            <!-- Header -->
-            <div class="modal-header">
-                <div class="mh-icon"><i class="bi bi-calendar-plus"></i></div>
-                <div class="mh-info">
-                    <div class="mh-eyebrow">Evento</div>
-                    <h5 class="modal-title" id="formModalTitle">Nuevo evento</h5>
+        <!-- Header -->
+        <div class="modal-header">
+            <div class="mh-icon"><i class="bi bi-calendar-plus"></i></div>
+            <div class="mh-info">
+                <div class="mh-eyebrow">Evento</div>
+                <h5 class="modal-title" id="formModalTitle">Nuevo evento</h5>
+            </div>
+            <button type="button" class="modal-close" onclick="cerrarModal('formModal')" aria-label="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <div class="modal-body agenda-modal-body">
+
+            <!-- Sección: Tipo de evento -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <i class="bi bi-tag-fill"></i> Tipo de evento
                 </div>
-                <button type="button" class="modal-close" onclick="cerrarModal('formModal')" aria-label="Cerrar">
-                    <i class="bi bi-x-lg"></i>
-                </button>
+                <div class="tipo-picker">
+                    <label class="tipo-option">
+                        <input type="radio" name="form-tipo" value="MUESTREO" checked/>
+                        <i class="bi bi-droplet-fill"></i> Muestreo
+                    </label>
+                    <label class="tipo-option">
+                        <input type="radio" name="form-tipo" value="COMPRA_INSUMOS"/>
+                        <i class="bi bi-cart-fill"></i> Compra de insumos
+                    </label>
+                    <label class="tipo-option">
+                        <input type="radio" name="form-tipo" value="VENCIMIENTO"/>
+                        <i class="bi bi-calendar-x-fill"></i> Vencimiento
+                    </label>
+                    <label class="tipo-option">
+                        <input type="radio" name="form-tipo" value="OTRO"/>
+                        <i class="bi bi-three-dots"></i> Otro
+                    </label>
+                </div>
             </div>
 
-            <div class="modal-body agenda-modal-body">
-
-                <!-- Sección: Tipo de evento -->
-                <div class="form-section">
-                    <div class="form-section-label">
-                        <i class="bi bi-tag-fill"></i> Tipo de evento
-                    </div>
-                    <div class="tipo-picker">
-                        <label class="tipo-option">
-                            <input type="radio" name="form-tipo" value="MUESTREO" checked/>
-                            <i class="bi bi-droplet-fill"></i> Muestreo
-                        </label>
-                        <label class="tipo-option">
-                            <input type="radio" name="form-tipo" value="COMPRA_INSUMOS"/>
-                            <i class="bi bi-cart-fill"></i> Compra de insumos
-                        </label>
-                        <label class="tipo-option">
-                            <input type="radio" name="form-tipo" value="VENCIMIENTO"/>
-                            <i class="bi bi-calendar-x-fill"></i> Vencimiento
-                        </label>
-                        <label class="tipo-option">
-                            <input type="radio" name="form-tipo" value="OTRO"/>
-                            <i class="bi bi-three-dots"></i> Otro
-                        </label>
-                    </div>
+            <!-- Sección: Cliente (solo MUESTREO) -->
+            <div class="form-section" id="form-cliente-section">
+                <div class="form-section-label">
+                    <i class="bi bi-person-fill"></i> Cliente
                 </div>
-
-                <!-- Sección: Cliente (solo MUESTREO) -->
-                <div class="form-section" id="form-cliente-section">
-                    <div class="form-section-label">
-                        <i class="bi bi-person-fill"></i> Cliente
-                    </div>
-                    <div class="form-row-2">
-                        <div class="form-field">
-                            <label class="field-label">Empresa / Persona <span class="required">*</span></label>
-                            <select class="field-input" id="form-cliente">
-                                <option value="">Seleccioná un cliente…</option>
-                            </select>
-                        </div>
-                        <div class="form-field">
-                            <label class="field-label">Sucursal / Punto <span class="field-opt">opcional</span></label>
-                            <select class="field-input" id="form-sucursal">
-                                <option value="">Dirección principal</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sección: Vencimiento (solo VENCIMIENTO) -->
-                <div class="form-section" id="form-vencimiento-section" style="display:none">
-                    <div class="form-section-label">
-                        <i class="bi bi-file-earmark-x-fill"></i> Vencimiento
-                    </div>
-                    <div class="form-row-2">
-                        <div class="form-field">
-                            <label class="field-label">Documentación <span class="required">*</span></label>
-                            <input type="text" class="field-input" id="form-documentacion"
-                                   placeholder="Ej: Seguro de responsabilidad civil" autocomplete="off"/>
-                        </div>
-                        <div class="form-field">
-                            <label class="field-label">De quién <span class="field-opt">opcional</span></label>
-                            <input type="text" class="field-input" id="form-dequien"
-                                   placeholder="Ej: Empresa XYZ" autocomplete="off"/>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sección: Cuándo -->
-                <div class="form-section">
-                    <div class="form-section-label">
-                        <i class="bi bi-clock-fill"></i> Cuándo
-                    </div>
-                    <div class="form-row-2">
-                        <div class="form-field">
-                            <label class="field-label">Fecha y hora <span class="required">*</span></label>
-                            <input type="datetime-local" class="field-input" id="form-fecha" required/>
-                        </div>
-                        <div class="form-field">
-                            <label class="field-label">Estado</label>
-                            <div class="estado-picker">
-                                <label class="estado-option">
-                                    <input type="radio" name="form-estado" value="PENDIENTE" checked/>
-                                    <span class="estado-dot pendiente"></span> Pendiente
-                                </label>
-                                <label class="estado-option">
-                                    <input type="radio" name="form-estado" value="CONFIRMADO"/>
-                                    <span class="estado-dot confirmado"></span> Confirmado
-                                </label>
-                                <label class="estado-option">
-                                    <input type="radio" name="form-estado" value="REALIZADO"/>
-                                    <span class="estado-dot realizado"></span> Realizado
-                                </label>
-                                <label class="estado-option">
-                                    <input type="radio" name="form-estado" value="CANCELADO"/>
-                                    <span class="estado-dot cancelado"></span> Cancelado
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sección: Dónde / Quién -->
-                <div class="form-section" id="form-donde-section">
-                    <div class="form-section-label">
-                        <i class="bi bi-geo-alt-fill"></i> Dónde y quién
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label class="field-label">Empresa / Persona <span class="required">*</span></label>
+                        <select class="field-input" id="form-cliente">
+                            <option value="">Seleccioná un cliente…</option>
+                        </select>
                     </div>
                     <div class="form-field">
-                        <label class="field-label">Dirección de visita</label>
-                        <input type="text" class="field-input" id="form-direccion"
-                               placeholder="Se autocompleta al elegir el cliente"/>
-                    </div>
-                    <div class="form-field" style="margin-top:10px">
-                        <label class="field-label">Responsable <span class="field-opt">opcional</span></label>
-                        <select class="field-input" id="form-responsable">
-                            <option value="">Sin asignar</option>
+                        <label class="field-label">Sucursal / Punto <span class="field-opt">opcional</span></label>
+                        <select class="field-input" id="form-sucursal">
+                            <option value="">Dirección principal</option>
                         </select>
                     </div>
                 </div>
+            </div>
 
-                <!-- Sección: Notas -->
-                <div class="form-section">
-                    <div class="form-section-label">
-                        <i class="bi bi-chat-left-text-fill"></i> Notas
+            <!-- Sección: Vencimiento (solo VENCIMIENTO) -->
+            <div class="form-section" id="form-vencimiento-section" style="display:none">
+                <div class="form-section-label">
+                    <i class="bi bi-file-earmark-x-fill"></i> Vencimiento
+                </div>
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label class="field-label">Documentación <span class="required">*</span></label>
+                        <input type="text" class="field-input" id="form-documentacion"
+                               placeholder="Ej: Seguro de responsabilidad civil" autocomplete="off"/>
                     </div>
                     <div class="form-field">
-                        <textarea class="field-input field-textarea" id="form-obs" rows="2"
-                                  placeholder="Instrucciones de acceso, materiales necesarios, contacto en sitio…"></textarea>
+                        <label class="field-label">De quién <span class="field-opt">opcional</span></label>
+                        <input type="text" class="field-input" id="form-dequien"
+                               placeholder="Ej: Empresa XYZ" autocomplete="off"/>
                     </div>
                 </div>
-
             </div>
 
-            <!-- Footer -->
-            <div class="modal-footer">
-                <button type="button" class="btn-cancelar" onclick="cerrarModal('formModal')">Cancelar</button>
-                <button type="submit" class="btn-guardar">
-                    <i class="bi bi-check-lg"></i> Guardar evento
-                </button>
+            <!-- Sección: Cuándo -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <i class="bi bi-clock-fill"></i> Cuándo
+                </div>
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label class="field-label">Fecha y hora <span class="required">*</span></label>
+                        <input type="datetime-local" class="field-input" id="form-fecha" required/>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label">Estado</label>
+                        <div class="estado-picker">
+                            <label class="estado-option">
+                                <input type="radio" name="form-estado" value="PENDIENTE" checked/>
+                                <span class="estado-dot pendiente"></span> Pendiente
+                            </label>
+                            <label class="estado-option">
+                                <input type="radio" name="form-estado" value="CONFIRMADO"/>
+                                <span class="estado-dot confirmado"></span> Confirmado
+                            </label>
+                            <label class="estado-option">
+                                <input type="radio" name="form-estado" value="REALIZADO"/>
+                                <span class="estado-dot realizado"></span> Realizado
+                            </label>
+                            <label class="estado-option">
+                                <input type="radio" name="form-estado" value="CANCELADO"/>
+                                <span class="estado-dot cancelado"></span> Cancelado
+                            </label>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-        </form>
+            <!-- Sección: Dónde / Quién -->
+            <div class="form-section" id="form-donde-section">
+                <div class="form-section-label">
+                    <i class="bi bi-geo-alt-fill"></i> Dónde y quién
+                </div>
+                <div class="form-field">
+                    <label class="field-label">Dirección de visita</label>
+                    <input type="text" class="field-input" id="form-direccion"
+                           placeholder="Se autocompleta al elegir el cliente"/>
+                </div>
+                <div class="form-field" style="margin-top:10px">
+                    <label class="field-label">Responsable <span class="field-opt">opcional</span></label>
+                    <select class="field-input" id="form-responsable">
+                        <option value="">Sin asignar</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sección: Notas -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <i class="bi bi-chat-left-text-fill"></i> Notas
+                </div>
+                <div class="form-field">
+                        <textarea class="field-input field-textarea" id="form-obs" rows="2"
+                                  placeholder="Instrucciones de acceso, materiales necesarios, contacto en sitio…"></textarea>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="modal-footer">
+            <button type="button" class="btn-cancelar" onclick="cerrarModal('formModal')">Cancelar</button>
+            <button type="submit" class="btn-guardar">
+                <i class="bi bi-check-lg"></i> Guardar evento
+            </button>
+        </div>
+
+    </form>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════ -->
@@ -348,10 +378,11 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
 <script src="js/config.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/agenda.js"></script>
 <script src="js/sidebar.js"></script>
-<script src="js/ui.js"></script>
 <script src="js/header.js"></script>
+<script src="js/lab-loader.js"></script>
 </body>
 </html>
 

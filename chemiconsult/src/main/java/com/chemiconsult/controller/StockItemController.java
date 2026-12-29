@@ -31,14 +31,14 @@ public class StockItemController {
     // POST /api/stock
     @PostMapping
     public ResponseEntity<StockItemTO> create(@RequestBody StockItemTO to) {
-        log.info("Creando Ã­tem de stock: {}", to.getNombre());
+        log.info("Creando Item de stock.");
         return ResponseEntity.status(201).body(stockItemService.create(to));
     }
 
     // PUT /api/stock/{id}
     @PutMapping("/{id}")
     public ResponseEntity<StockItemTO> update(@PathVariable Long id, @RequestBody StockItemTO to) {
-        log.info("Actualizando Ã­tem de stock con ID: {}", id);
+        log.info("Actualizando Item de stock con ID: {}", id);
         return ResponseEntity.ok(stockItemService.update(id, to));
     }
 

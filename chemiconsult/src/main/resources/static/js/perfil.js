@@ -55,15 +55,6 @@ function fetchConAuth(url, options = {}) {
     });
 }
 
-function mostrarToast(mensaje, esError = false) {
-    const toast = document.getElementById("toastConfirm");
-    const msg = document.getElementById("toastMsg");
-    msg.textContent = mensaje;
-    toast.classList.toggle("toast-error", esError);
-    toast.classList.add("visible");
-    setTimeout(() => toast.classList.remove("visible"), 3500);
-}
-
 function limpiarErrores(formId) {
     document.querySelectorAll(`#${formId} .field-error`).forEach(el => el.classList.remove("visible"));
     document.querySelectorAll(`#${formId} .form-control-custom`).forEach(el => el.classList.remove("input-error"));

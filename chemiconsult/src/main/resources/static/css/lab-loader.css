@@ -1,0 +1,173 @@
+.lab-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    font-family: var(--font-body, system-ui, -apple-system, sans-serif);
+}
+
+.lab-loader-overlay.is-visible {
+    opacity: 1;
+    pointer-events: all;
+}
+
+.lab-loader-card {
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--color-border-soft, transparent);
+    border-radius: 16px;
+    padding: 28px 36px;
+    min-width: 280px;
+    max-width: 360px;
+    text-align: center;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.lab-loader-icon {
+    width: 84px;
+    height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lab-loader-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-main, #1a1a2e);
+}
+
+.lab-loader-subtitle {
+    margin: 4px 0 0;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary, #6c757d);
+    min-height: 1.2em;
+}
+
+/* Barra indeterminada (visible en modo informe) */
+.lab-loader-bar {
+    width: 100%;
+    height: 5px;
+    background: var(--color-border-tertiary, #dee2e6);
+    border-radius: 999px;
+    overflow: hidden;
+    display: none;
+    margin-top: 6px;
+}
+
+.lab-loader-overlay[data-variant="informe"] .lab-loader-bar {
+    display: block;
+}
+
+.lab-loader-bar-fill {
+    height: 100%;
+    width: 40%;
+    background: linear-gradient(90deg, var(--verde, #5EA504), #7cd832);
+    border-radius: 999px;
+    animation: barSlide 1.4s ease-in-out infinite;
+}
+
+@keyframes barSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+}
+
+/* Animación de ola (Matraz) */
+.ll-wave { animation: llWaveMove 2s linear infinite; }
+@keyframes llWaveMove {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-60px); }
+}
+
+/* Animación de burbujas */
+.ll-bubble {
+    fill: rgba(255, 255, 255, 0.8);
+    animation: llRise 1.6s ease-in infinite;
+}
+.ll-bubble:nth-child(2) { animation-delay: 0.4s; }
+.ll-bubble:nth-child(3) { animation-delay: 0.9s; }
+
+@keyframes llRise {
+    0% { transform: translateY(0) scale(0.7); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateY(-44px) scale(1.15); opacity: 0; }
+}
+
+/* Animación gota + onda (Tablas) */
+.ll-drop { animation: llDropFall 1.3s ease-in infinite; }
+@keyframes llDropFall {
+    0% { transform: translateY(-20px); opacity: 0; }
+    25% { opacity: 1; }
+    75% { transform: translateY(18px); opacity: 1; }
+    100% { transform: translateY(22px); opacity: 0; }
+}
+
+.ll-ripple {
+    transform-origin: center;
+    animation: llRipple 1.3s ease-out infinite;
+}
+@keyframes llRipple {
+    0%, 60% { transform: scale(0.2); opacity: 0; }
+    75% { opacity: 0.8; }
+    100% { transform: scale(1.8); opacity: 0; }
+}
+
+/* Animación documento (Informes PDF) */
+.ll-doc-line {
+    animation: llLinePulse 1.5s ease-in-out infinite;
+}
+.ll-doc-line:nth-child(2) { animation-delay: 0.25s; }
+.ll-doc-line:nth-child(3) { animation-delay: 0.5s; }
+@keyframes llLinePulse {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+}
+
+/* Loader inline (dentro de modales, tablas o paneles) */
+.lab-loader-inline {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 28px 16px;
+    color: var(--color-text-secondary, #6c757d);
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.lab-loader-inline svg {
+    width: 56px;
+    height: auto;
+}
+
+/* Animación secuencial de los días en el loader de calendario */
+.ll-cal-day {
+    animation: llCalPulse 1.6s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0.22;
+}
+.ll-cal-day:nth-of-type(1) { animation-delay: 0.0s; }
+.ll-cal-day:nth-of-type(2) { animation-delay: 0.2s; }
+.ll-cal-day:nth-of-type(3) { animation-delay: 0.4s; }
+.ll-cal-day:nth-of-type(4) { animation-delay: 0.6s; }
+.ll-cal-day:nth-of-type(5) { animation-delay: 0.8s; }
+.ll-cal-day:nth-of-type(6) { animation-delay: 1.0s; }
+
+@keyframes llCalPulse {
+    0%, 100% { opacity: 0.22; transform: scale(0.92); }
+    40%      { opacity: 1;    transform: scale(1.05); }
+}

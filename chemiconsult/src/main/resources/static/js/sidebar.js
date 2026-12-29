@@ -152,12 +152,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Mostrar loader al navegar entre módulos
+    container.querySelector('.sidebar-nav')?.addEventListener('click', (e) => {
+        const a = e.target.closest('a[href]');
+        if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        const href = a.getAttribute('href');
+        if (!href || href === '#' || href === paginaActual || a.classList.contains('active')) return;
+        window.LabLoader?.show('page', 'Cargando módulo...', 'Preparando el espacio de trabajo', 150);
+    });
+
     document.getElementById("logout-btn")?.addEventListener("click", (e) => {
         e.preventDefault();
-        ["token", "userEmail", "userRole", "userName", "userId", "userModulos"].forEach((k) =>
-            localStorage.removeItem(k)
-        );
-        window.location.href = "login.html";
+        window.logout();
     });
 
     const THEME_KEY = "chemiconsult_theme";

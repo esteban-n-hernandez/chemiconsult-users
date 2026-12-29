@@ -5,7 +5,6 @@
     const FETCH_HDR = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${TOKEN()}` });
 
     const $ = id => document.getElementById(id);
-    const esc = s => (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
     let datosOriginales = [];
     let filtroEstado    = 'todos';
@@ -36,7 +35,9 @@
     function mostrarSkeleton() {
         $('mcStats').style.display = 'none';
         $('mcEmpty').style.display = 'none';
-        $('mcLista').innerHTML = [1, 2, 3].map(() => `
+        $('mcLista').innerHTML = window.LabLoader
+            ? window.LabLoader.inline('flask', 'Cargando parámetros a analizar...')
+            : [1, 2, 3].map(() => `
             <div class="mc-skel">
                 <div class="mc-skel-line" style="width:40%;height:16px;margin-bottom:14px"></div>
                 <div class="mc-skel-line" style="width:80%"></div>
@@ -216,7 +217,7 @@
         ].join('');
 
         const responsableLabel = (filtroUserId === '*' && p.responsableNombre)
-            ? `<span class="mc-param-resp">${esc(p.responsableNombre)}</span>` : '';
+            ? `<span class="mc-param-resp">${escHtml(p.responsableNombre)}</span>` : '';
 
         return `
         <div class="mc-param-block">
@@ -224,8 +225,8 @@
                 <div class="mc-param-info">
                     <div class="mc-param-icon">${FLASK_SVG}</div>
                     <div>
-                        <div class="mc-param-nombre">${esc(p.parametroNombre)} ${responsableLabel}</div>
-                        ${p.unidad ? `<div class="mc-param-unidad">${esc(p.unidad)}</div>` : ''}
+                        <div class="mc-param-nombre">${escHtml(p.parametroNombre)} ${responsableLabel}</div>
+                        ${p.unidad ? `<div class="mc-param-unidad">${escHtml(p.unidad)}</div>` : ''}
                     </div>
                 </div>
                 <div class="mc-param-badges">${badges}</div>
@@ -255,7 +256,7 @@
 
         return `
         <tr>
-            <td><span class="mc-proto">${esc(m.nroProtocolo || '—')}</span></td>
+            <td><span class="mc-proto">${escHtml(m.nroProtocolo || '—')}</span></td>
             <td>
                 <div class="mc-toggle-wrap">
                     <button class="mc-estado-btn ${eaClass}"
@@ -462,7 +463,7 @@
                 }
             }
         } catch (e) {
-            $('mcModalLimites').innerHTML = `<span class="mc-modal-limites-empty" style="color:var(--rojo,#ef4444)">Error: ${esc(e.message)}</span>`;
+            $('mcModalLimites').innerHTML = `<span class="mc-modal-limites-empty" style="color:var(--rojo,#ef4444)">Error: ${escHtml(e.message)}</span>`;
             $('mcModalMetodo').innerHTML  = '<option value="">Error al cargar</option>';
         } finally {
             $('mcModalLoading').classList.add('d-none');
@@ -515,8 +516,8 @@
                             data-min="${l.limiteMin ?? ''}"
                             data-max="${l.limiteMax ?? ''}"
                             data-texto="${l.limiteTexto ?? ''}">
-                            <td>${esc(l.origenNombre || '—')}</td>
-                            <td>${esc(limiteStr)}</td>
+                            <td>${escHtml(l.origenNombre || '—')}</td>
+                            <td>${escHtml(limiteStr)}</td>
                             <td class="limite-estado-td"><span class="limite-estado-badge">—</span></td>
                         </tr>`;
                     }).join('')}
@@ -589,7 +590,7 @@
             const id     = lista.length === 1 ? lista[0].id : '';
             wrap.innerHTML = `
                 <label>Metodología</label>
-                <div class="form-control-custom" style="opacity:.8;cursor:default;user-select:text;">${esc(nombre)}</div>
+                <div class="form-control-custom" style="opacity:.8;cursor:default;user-select:text;">${escHtml(nombre)}</div>
                 <input type="hidden" id="mcModalMetodo" value="${id}">`;
         } else {
             sel.innerHTML = '<option value="">Sin metodología</option>';

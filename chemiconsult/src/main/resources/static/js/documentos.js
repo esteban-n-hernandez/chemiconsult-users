@@ -39,9 +39,6 @@ const fileDropArea    = document.getElementById('fileDropArea');
 const fileSelected    = document.getElementById('fileSelected');
 const fileSelectedName = document.getElementById('fileSelectedName');
 const grupoArchivo    = document.getElementById('grupoArchivo');
-const toast           = document.getElementById('toastConfirm');
-const toastIcon       = document.getElementById('toastIcon');
-const toastMsg        = document.getElementById('toastMsg');
 
 // ── Auth fetch ───────────────────────────────────────────────────────────────
 function authHeaders() {
@@ -452,14 +449,6 @@ document.getElementById('btnVistaDescargar').addEventListener('click', () => {
         else cerrarOverlay(overlay);
     });
 });
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-function mostrarToast(msg, tipo = 'success') {
-    toastMsg.textContent = msg;
-    toast.className = `toast-confirm visible ${tipo}`;
-    toastIcon.className = tipo === 'success' ? 'bi bi-check-circle-fill' : 'bi bi-x-circle-fill';
-    setTimeout(() => toast.classList.remove('visible'), 3000);
-}
 
 // ── Vista previa ─────────────────────────────────────────────────────────────
 async function abrirVista(id, nombreArchivo) {

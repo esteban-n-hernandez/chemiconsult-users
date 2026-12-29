@@ -11,8 +11,21 @@ let activeFilterUser = '*';
 
 document.addEventListener("DOMContentLoaded", async () => {
     inicializarHeader();
+
+    const board = document.getElementById("kanbanBoard");
+    const loader = document.getElementById("tasks-loading");
+    if (loader && typeof LabLoader !== "undefined") {
+        if (board) board.style.display = "none";
+        loader.style.display = "flex";
+        loader.innerHTML = LabLoader.inline("tasks", "Cargando tareas...");
+    }
+
     await cargarUsuarios();
     await loadTasks();
+
+    if (loader) loader.style.display = "none";
+    if (board) board.style.display = "";
+
     setupForm();
     setupDropzones();
 
@@ -54,7 +67,7 @@ async function cargarUsuarios() {
                 const btn = document.createElement("button");
                 btn.className = "kb-pill";
                 btn.dataset.u = String(u.id);
-                btn.innerHTML = `<span class="kb-pill-av">${escapeHtml(getInitials(label))}</span>${escapeHtml(label)}`;
+                btn.innerHTML = `<span class="kb-pill-av">${escHtml(getInitials(label))}</span>${escHtml(label)}`;
                 btn.onclick = function() { kbFilter(this); };
                 filterBar.appendChild(btn);
             });
@@ -123,6 +136,17 @@ function renderBoard() {
     document.getElementById("count-revision").textContent = tasks.filter(t => t.status === "EN_REVISION").length;
     document.getElementById("count-done").textContent = tasks.filter(t => t.status === "DONE").length;
 
+    const emptyHtml = (texto) => `
+        <div class="kanban-empty">
+            <i class="bi bi-hand-index-thumb"></i>
+            <span>${texto}</span>
+        </div>`;
+
+    if (colTodo.children.length === 0)       colTodo.innerHTML = emptyHtml("Arrastrá una tarea acá");
+    if (colInProgress.children.length === 0) colInProgress.innerHTML = emptyHtml("Sin tareas en progreso");
+    if (colRevision.children.length === 0)   colRevision.innerHTML = emptyHtml("Arrastrá una tarea acá");
+    if (colDone.children.length === 0)       colDone.innerHTML = emptyHtml("Sin tareas finalizadas");
+
     if (activeFilterUser !== '*') {
         document.querySelectorAll('.kanban-card').forEach(card => {
             const match = (activeFilterUser === 'none' && !card.dataset.userId)
@@ -150,13 +174,13 @@ function createTaskCard(task) {
 
     div.innerHTML = `
     <div class="kanban-card-top">
-        <p class="kanban-card-title">${escapeHtml(task.title)}</p>
+        <p class="kanban-card-title">${escHtml(task.title)}</p>
     </div>
-    ${task.description ? `<p class="kanban-card-desc">${escapeHtml(task.description)}</p>` : ''}
+    ${task.description ? `<p class="kanban-card-desc">${escHtml(task.description)}</p>` : ''}
     <div class="kanban-card-footer">
         <div class="kanban-card-assignee">
-            <span class="creator-avatar">${escapeHtml(initials)}</span>
-            <span class="assignee-name">${escapeHtml(asignadoNombre)}</span>
+            <span class="creator-avatar">${escHtml(initials)}</span>
+            <span class="assignee-name">${escHtml(asignadoNombre)}</span>
         </div>
         ${deadlineBadge(task.dueDate)}
     </div>
@@ -256,6 +280,7 @@ function setupForm() {
                 headers: {"Content-Type": "application/json", 'Authorization': `Bearer ${token}`},
                 body: JSON.stringify(payload)
             });
+            console.log("Payload enviado:", payload);
             if (!res.ok) throw new Error(esEdicion ? "No se pudo actualizar la tarea" : "No se pudo crear tarea");
 
             const guardada = await res.json();
@@ -275,7 +300,7 @@ function setupForm() {
 }
 
 // Abre el modal en modo "nueva tarea" — limpia cualquier estado de edición previo
-function abrirNuevaTarea() {
+function abrirNuevaTarea(estadoInicial = 'TODO') {
     const form = document.getElementById("taskForm");
     form.reset();
     document.getElementById("taskId").value = "";
@@ -283,6 +308,10 @@ function abrirNuevaTarea() {
     document.getElementById("taskSubmitBtn").textContent = "Guardar";
     document.getElementById("statusGroup").style.display = "block";
     if (userId) document.getElementById("asignadoUserId").value = userId;
+
+    const radio = document.querySelector(`input[name="task-status"][value="${estadoInicial}"]`);
+    if (radio) radio.checked = true;
+
     abrirTaskModal();
 }
 
@@ -421,13 +450,13 @@ function renderArchivedPage() {
     tbody.innerHTML = "";
     slice.forEach(task => {
         const initials = task.userName ? getInitials(task.userName) : "—";
-        const assigneeName = escapeHtml(task.userName || "Sin asignar");
+        const assigneeName = escHtml(task.userName || "Sin asignar");
         const tr = document.createElement("tr");
         tr.innerHTML = `
-            <td><span class="archive-task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span></td>
+            <td><span class="archive-task-title" title="${escHtml(task.title)}">${escHtml(task.title)}</span></td>
             <td>
                 <div class="archive-assignee">
-                    <span class="creator-avatar">${escapeHtml(initials)}</span>
+                    <span class="creator-avatar">${escHtml(initials)}</span>
                     <span>${assigneeName}</span>
                 </div>
             </td>
@@ -523,14 +552,6 @@ function kbFilter(btn) {
     });
 }
 
-function escapeHtml(str) {
-    return String(str)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#039;");
-}
 
 function abrirTaskModal()     { document.getElementById('taskModal').classList.add('visible'); }
 function cerrarTaskModal()    { document.getElementById('taskModal').classList.remove('visible'); }

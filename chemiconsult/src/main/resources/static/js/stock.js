@@ -41,11 +41,6 @@ const errNivel       = document.getElementById('errNivel');
 const modalEliminar  = document.getElementById('modalEliminar');
 const eliminarNombre = document.getElementById('eliminarItemNombre');
 
-// Toast
-const toast          = document.getElementById('toastConfirm');
-const toastIcon      = document.getElementById('toastIcon');
-const toastMsg       = document.getElementById('toastMsg');
-
 // ── Fetch helpers ────────────────────────────────────────────────────────────
 const headers = () => ({
     'Content-Type': 'application/json',
@@ -301,14 +296,6 @@ document.getElementById('btnCancelarEliminar').addEventListener('click', () => c
 [modalStock, modalEliminar].forEach(overlay => {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) cerrarOverlay(overlay); });
 });
-
-// ── Toast ────────────────────────────────────────────────────────────────────
-function mostrarToast(msg, tipo = 'success') {
-    toastMsg.textContent = msg;
-    toast.className = `toast-confirm visible ${tipo}`;
-    toastIcon.className = tipo === 'success' ? 'bi bi-check-circle-fill' : 'bi bi-x-circle-fill';
-    setTimeout(() => toast.classList.remove('visible'), 3000);
-}
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 inicializarHeader();
