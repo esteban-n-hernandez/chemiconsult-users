@@ -27,12 +27,11 @@ public class TaskController {
     // POST /api/task
     @PostMapping
     public ResponseEntity<TaskTO> createTask(@RequestBody TaskTO task) {
-        log.info("Creando nueva tarea: {}", task);
+        log.info("Creando nueva tarea.");
         TaskTO creada = taskService.createTask(task);
         return ResponseEntity.status(201).body(creada);
     }
 
-    // PUT /api/task/{id} â€” ediciÃ³n completa (tÃ­tulo, descripciÃ³n, asignado)
     @PutMapping("/{id}")
     public ResponseEntity<TaskTO> updateTask(@PathVariable Long id, @RequestBody TaskTO task) {
         log.info("Actualizando tarea con ID: {}", id);
