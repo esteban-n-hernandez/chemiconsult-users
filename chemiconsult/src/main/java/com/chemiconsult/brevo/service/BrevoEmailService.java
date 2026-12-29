@@ -59,7 +59,7 @@ public class BrevoEmailService {
                         .body(body)
                         .retrieve()
                         .toBodilessEntity();
-                log.info("Mail enviado a {} — asunto: {}", destinatarioEmail, asunto);
+                log.info("Mail enviado correctamente.");
             } catch (Exception err) {
                 log.error("Error al enviar mail a {}: {}", destinatarioEmail, err.getMessage());
             }
