@@ -5,8 +5,8 @@ import com.chemiconsult.entity.PresupuestoItemDE;
 import com.chemiconsult.enums.PresupuestoEstadoEnum;
 import com.chemiconsult.repository.PresupuestoRepository;
 import com.chemiconsult.to.*;
-import com.lowagie.text.*;
-import com.lowagie.text.pdf.*;
+import org.openpdf.text.*;
+import org.openpdf.text.pdf.*;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -279,7 +279,7 @@ public class PresupuestoService {
         obsTitle.setSpacingAfter(4);
         doc.add(obsTitle);
 
-        com.lowagie.text.List listObs = new com.lowagie.text.List(false);
+        org.openpdf.text.List listObs = new org.openpdf.text.List(false);
         listObs.setListSymbol(new Chunk("• ", fObs));
         listObs.setIndentationLeft(16f);
         for (String obs : OBS_DEFAULT) {
